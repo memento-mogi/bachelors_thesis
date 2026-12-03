@@ -9,6 +9,7 @@ KiPi : Ty -> (bind Tm in Ki) -> Ki
 
 TyVar : nat -> Ty
 TyPi : Ty -> (bind Tm in Ty) -> Ty
+TyAbs : Ty -> (bind Tm in Ty) -> Ty
 TyTmApp : Ty -> Tm -> Ty
 TyUnit : Ty
 

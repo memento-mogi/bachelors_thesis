@@ -8,6 +8,7 @@ Module Core.
 Inductive Ty : Type :=
   | TyVar : nat -> Ty
   | TyPi : Ty -> Ty -> Ty
+  | TyAbs : Ty -> Ty -> Ty
   | TyTmApp : Ty -> Tm -> Ty
   | TyUnit : Ty
 with Tm : Type :=
@@ -26,6 +27,13 @@ Lemma congr_TyPi {s0 : Ty} {s1 : Ty} {t0 : Ty} {t1 : Ty} (H0 : s0 = t0)
 Proof.
 exact (eq_trans (eq_trans eq_refl (ap (fun x => TyPi x s1) H0))
          (ap (fun x => TyPi t0 x) H1)).
+Qed.
+
+Lemma congr_TyAbs {s0 : Ty} {s1 : Ty} {t0 : Ty} {t1 : Ty} (H0 : s0 = t0)
+  (H1 : s1 = t1) : TyAbs s0 s1 = TyAbs t0 t1.
+Proof.
+exact (eq_trans (eq_trans eq_refl (ap (fun x => TyAbs x s1) H0))
+         (ap (fun x => TyAbs t0 x) H1)).
 Qed.
 
 Lemma congr_TyTmApp {s0 : Ty} {s1 : Tm} {t0 : Ty} {t1 : Tm} (H0 : s0 = t0)
@@ -68,6 +76,7 @@ Fixpoint ren_Ty (xi_Tm : nat -> nat) (s : Ty) {struct s} : Ty :=
   match s with
   | TyVar s0 => TyVar s0
   | TyPi s0 s1 => TyPi (ren_Ty xi_Tm s0) (ren_Ty (upRen_Tm_Tm xi_Tm) s1)
+  | TyAbs s0 s1 => TyAbs (ren_Ty xi_Tm s0) (ren_Ty (upRen_Tm_Tm xi_Tm) s1)
   | TyTmApp s0 s1 => TyTmApp (ren_Ty xi_Tm s0) (ren_Tm xi_Tm s1)
   | TyUnit => TyUnit
   end
@@ -89,6 +98,8 @@ Fixpoint subst_Ty (sigma_Tm : nat -> Tm) (s : Ty) {struct s} : Ty :=
   | TyVar s0 => TyVar s0
   | TyPi s0 s1 =>
       TyPi (subst_Ty sigma_Tm s0) (subst_Ty (up_Tm_Tm sigma_Tm) s1)
+  | TyAbs s0 s1 =>
+      TyAbs (subst_Ty sigma_Tm s0) (subst_Ty (up_Tm_Tm sigma_Tm) s1)
   | TyTmApp s0 s1 => TyTmApp (subst_Ty sigma_Tm s0) (subst_Tm sigma_Tm s1)
   | TyUnit => TyUnit
   end
@@ -118,6 +129,9 @@ subst_Ty sigma_Tm s = s :=
   | TyVar s0 => congr_TyVar (eq_refl s0)
   | TyPi s0 s1 =>
       congr_TyPi (idSubst_Ty sigma_Tm Eq_Tm s0)
+        (idSubst_Ty (up_Tm_Tm sigma_Tm) (upId_Tm_Tm _ Eq_Tm) s1)
+  | TyAbs s0 s1 =>
+      congr_TyAbs (idSubst_Ty sigma_Tm Eq_Tm s0)
         (idSubst_Ty (up_Tm_Tm sigma_Tm) (upId_Tm_Tm _ Eq_Tm) s1)
   | TyTmApp s0 s1 =>
       congr_TyTmApp (idSubst_Ty sigma_Tm Eq_Tm s0)
@@ -155,6 +169,10 @@ ren_Ty xi_Tm s = ren_Ty zeta_Tm s :=
   | TyVar s0 => congr_TyVar (eq_refl s0)
   | TyPi s0 s1 =>
       congr_TyPi (extRen_Ty xi_Tm zeta_Tm Eq_Tm s0)
+        (extRen_Ty (upRen_Tm_Tm xi_Tm) (upRen_Tm_Tm zeta_Tm)
+           (upExtRen_Tm_Tm _ _ Eq_Tm) s1)
+  | TyAbs s0 s1 =>
+      congr_TyAbs (extRen_Ty xi_Tm zeta_Tm Eq_Tm s0)
         (extRen_Ty (upRen_Tm_Tm xi_Tm) (upRen_Tm_Tm zeta_Tm)
            (upExtRen_Tm_Tm _ _ Eq_Tm) s1)
   | TyTmApp s0 s1 =>
@@ -197,6 +215,10 @@ subst_Ty sigma_Tm s = subst_Ty tau_Tm s :=
       congr_TyPi (ext_Ty sigma_Tm tau_Tm Eq_Tm s0)
         (ext_Ty (up_Tm_Tm sigma_Tm) (up_Tm_Tm tau_Tm) (upExt_Tm_Tm _ _ Eq_Tm)
            s1)
+  | TyAbs s0 s1 =>
+      congr_TyAbs (ext_Ty sigma_Tm tau_Tm Eq_Tm s0)
+        (ext_Ty (up_Tm_Tm sigma_Tm) (up_Tm_Tm tau_Tm) (upExt_Tm_Tm _ _ Eq_Tm)
+           s1)
   | TyTmApp s0 s1 =>
       congr_TyTmApp (ext_Ty sigma_Tm tau_Tm Eq_Tm s0)
         (ext_Tm sigma_Tm tau_Tm Eq_Tm s1)
@@ -231,6 +253,10 @@ Fixpoint compRenRen_Ty (xi_Tm : nat -> nat) (zeta_Tm : nat -> nat)
   | TyVar s0 => congr_TyVar (eq_refl s0)
   | TyPi s0 s1 =>
       congr_TyPi (compRenRen_Ty xi_Tm zeta_Tm rho_Tm Eq_Tm s0)
+        (compRenRen_Ty (upRen_Tm_Tm xi_Tm) (upRen_Tm_Tm zeta_Tm)
+           (upRen_Tm_Tm rho_Tm) (up_ren_ren _ _ _ Eq_Tm) s1)
+  | TyAbs s0 s1 =>
+      congr_TyAbs (compRenRen_Ty xi_Tm zeta_Tm rho_Tm Eq_Tm s0)
         (compRenRen_Ty (upRen_Tm_Tm xi_Tm) (upRen_Tm_Tm zeta_Tm)
            (upRen_Tm_Tm rho_Tm) (up_ren_ren _ _ _ Eq_Tm) s1)
   | TyTmApp s0 s1 =>
@@ -272,6 +298,10 @@ subst_Ty tau_Tm (ren_Ty xi_Tm s) = subst_Ty theta_Tm s :=
   | TyVar s0 => congr_TyVar (eq_refl s0)
   | TyPi s0 s1 =>
       congr_TyPi (compRenSubst_Ty xi_Tm tau_Tm theta_Tm Eq_Tm s0)
+        (compRenSubst_Ty (upRen_Tm_Tm xi_Tm) (up_Tm_Tm tau_Tm)
+           (up_Tm_Tm theta_Tm) (up_ren_subst_Tm_Tm _ _ _ Eq_Tm) s1)
+  | TyAbs s0 s1 =>
+      congr_TyAbs (compRenSubst_Ty xi_Tm tau_Tm theta_Tm Eq_Tm s0)
         (compRenSubst_Ty (upRen_Tm_Tm xi_Tm) (up_Tm_Tm tau_Tm)
            (up_Tm_Tm theta_Tm) (up_ren_subst_Tm_Tm _ _ _ Eq_Tm) s1)
   | TyTmApp s0 s1 =>
@@ -328,6 +358,10 @@ ren_Ty zeta_Tm (subst_Ty sigma_Tm s) = subst_Ty theta_Tm s :=
       congr_TyPi (compSubstRen_Ty sigma_Tm zeta_Tm theta_Tm Eq_Tm s0)
         (compSubstRen_Ty (up_Tm_Tm sigma_Tm) (upRen_Tm_Tm zeta_Tm)
            (up_Tm_Tm theta_Tm) (up_subst_ren_Tm_Tm _ _ _ Eq_Tm) s1)
+  | TyAbs s0 s1 =>
+      congr_TyAbs (compSubstRen_Ty sigma_Tm zeta_Tm theta_Tm Eq_Tm s0)
+        (compSubstRen_Ty (up_Tm_Tm sigma_Tm) (upRen_Tm_Tm zeta_Tm)
+           (up_Tm_Tm theta_Tm) (up_subst_ren_Tm_Tm _ _ _ Eq_Tm) s1)
   | TyTmApp s0 s1 =>
       congr_TyTmApp (compSubstRen_Ty sigma_Tm zeta_Tm theta_Tm Eq_Tm s0)
         (compSubstRen_Tm sigma_Tm zeta_Tm theta_Tm Eq_Tm s1)
@@ -382,6 +416,10 @@ subst_Ty tau_Tm (subst_Ty sigma_Tm s) = subst_Ty theta_Tm s :=
   | TyVar s0 => congr_TyVar (eq_refl s0)
   | TyPi s0 s1 =>
       congr_TyPi (compSubstSubst_Ty sigma_Tm tau_Tm theta_Tm Eq_Tm s0)
+        (compSubstSubst_Ty (up_Tm_Tm sigma_Tm) (up_Tm_Tm tau_Tm)
+           (up_Tm_Tm theta_Tm) (up_subst_subst_Tm_Tm _ _ _ Eq_Tm) s1)
+  | TyAbs s0 s1 =>
+      congr_TyAbs (compSubstSubst_Ty sigma_Tm tau_Tm theta_Tm Eq_Tm s0)
         (compSubstSubst_Ty (up_Tm_Tm sigma_Tm) (up_Tm_Tm tau_Tm)
            (up_Tm_Tm theta_Tm) (up_subst_subst_Tm_Tm _ _ _ Eq_Tm) s1)
   | TyTmApp s0 s1 =>
@@ -533,6 +571,10 @@ ren_Ty xi_Tm s = subst_Ty sigma_Tm s :=
   | TyVar s0 => congr_TyVar (eq_refl s0)
   | TyPi s0 s1 =>
       congr_TyPi (rinst_inst_Ty xi_Tm sigma_Tm Eq_Tm s0)
+        (rinst_inst_Ty (upRen_Tm_Tm xi_Tm) (up_Tm_Tm sigma_Tm)
+           (rinstInst_up_Tm_Tm _ _ Eq_Tm) s1)
+  | TyAbs s0 s1 =>
+      congr_TyAbs (rinst_inst_Ty xi_Tm sigma_Tm Eq_Tm s0)
         (rinst_inst_Ty (upRen_Tm_Tm xi_Tm) (up_Tm_Tm sigma_Tm)
            (rinstInst_up_Tm_Tm _ _ Eq_Tm) s1)
   | TyTmApp s0 s1 =>

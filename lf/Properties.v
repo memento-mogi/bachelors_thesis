@@ -1,501 +1,407 @@
-From Stdlib Require Import Nat List FunctionalExtensionality.
+From Stdlib Require Import Nat List FunctionalExtensionality Relations.
 From LF Require Export Definitions.
 
 (* Properties *)
 
-Definition ren_Ki (xi : nat -> nat) (K : Ki) : Ki :=
-  subst_Ki (core.funcomp TmVar xi) K.
-
-Lemma up_ren_Tm_TmVar : forall xi n,
-  up_Tm_Tm (core.funcomp TmVar xi) n = TmVar (upRen_Tm_Tm xi n).
-Proof. intros. destruct n; reflexivity. Qed.
-
+(* Renaming kinds *)
 Lemma ren_Ki_Pi : forall xi T K,
   ren_Ki xi (KiPi T K) = KiPi (ren_Ty xi T) (ren_Ki (upRen_Tm_Tm xi) K).
 Proof.
-  intros. unfold ren_Ki. simpl.
-  rewrite <- rinstInst'_Ty.
-  f_equal. apply ext_Ki. apply up_ren_Tm_TmVar.
+  intros. unfold ren_Ki. simpl. rewrite <- rinstInst'_Ty. f_equal. apply ext_Ki. intros [|n]; asolve.
 Qed.
 
-Lemma wfDelta_ren_Ki : forall Delta X K xi,
-  wf_Delta Delta -> nth_error Delta X = Some K -> ren_Ki xi K = K.
-Proof. intros. unfold ren_Ki. apply (H X K H0). Qed.
-
-Lemma subst_ki_tm_betared : forall K v sigma,
-  subst_Ki sigma (ki_tm_betared K v) =
-  ki_tm_betared (subst_Ki (up_Tm_Tm sigma) K) (subst_Tm sigma v).
-Proof.
-  intros. unfold ki_tm_betared.
-  repeat rewrite substSubst_Ki.
-  apply ext_Ki. intros n. destruct n; unfold core.funcomp, sigma_tm_one, up_Tm_Tm, unscoped.scons; simpl.
-  - rewrite renSubst_Tm. rewrite renSubst_Tm.
-    transitivity (subst_Tm sigma v).
-    + apply ext_Tm. intros m. reflexivity.
-    + symmetry. transitivity (subst_Tm TmVar (subst_Tm sigma v)).
-      * apply ext_Tm. intros m. reflexivity.
-      * apply instId'_Tm.
-  - unfold core.funcomp. rewrite renSubst_Tm.
-    transitivity (subst_Tm TmVar (sigma n)).
-    + symmetry. apply instId'_Tm.
-    + apply ext_Tm. intros m. destruct m; reflexivity.
-Qed.
-
-Lemma ren_ki_tm_betared : forall K v xi,
-  ren_Ki xi (ki_tm_betared K v) =
-  ki_tm_betared (ren_Ki (upRen_Tm_Tm xi) K) (ren_Tm xi v).
-Proof.
-  intros. unfold ren_Ki.
-  rewrite (subst_ki_tm_betared K v (core.funcomp TmVar xi)).
-  f_equal.
-  - apply ext_Ki. apply up_ren_Tm_TmVar.
-  - symmetry. apply rinstInst'_Tm.
-Qed.
-
-(* Basic lemmas on term/type evaluation and equivalence *)
-Lemma multi_append :
-  forall X R (S T U: X), (multi R S T) /\ (R T U) -> (multi R S U).
+Lemma rt1n_append :
+  forall X R (S T U: X), (clos_refl_trans_1n X R S T) /\ (R T U) -> (clos_refl_trans_1n X R S U).
 Proof.
   intros. destruct H. generalize dependent U.
   induction H; intros.
-  - apply multi_step with U.
-    + assumption.
-    + apply multi_refl.
-  - apply multi_step with T2.
-    + assumption.
-    + apply IHmulti. assumption.
+  - econstructor.
+    + eassumption.
+    + apply rt1n_refl.
+  - econstructor.
+    + eassumption.
+    + apply IHclos_refl_trans_1n. assumption.
 Qed.
 
-Definition tmeval_append := multi_append Tm tm_eval_step.
-Definition tmeq_append := multi_append Tm tm_eval_step_lr.
-Definition tyeval_append := multi_append Ty ty_eval_step.
-Definition tyeq_append := multi_append Ty ty_eval_step_lr.
+Definition tyeval_append := rt1n_append Ty ty_eval_step.
 
-Lemma tmeval_refl :
-  forall t, t ==>tm t.
-  induction t; constructor; assumption.
-Qed.
+Scheme Ty_mut := Induction for Ty Sort Prop
+with Tm_mut := Induction for Tm Sort Prop.
 
-Lemma tmeq_sym :
-  forall s t, s ===tm t -> t ===tm s.
+Combined Scheme Ty_Tm_mutind from Ty_mut, Tm_mut.
+
+Lemma eval_refl :
+  (forall T, T ==>ty T) /\ (forall t, t ==>tm t).
 Proof.
-  intros. induction H.
-  - apply multi_refl.
-  - apply tmeq_append with T2. split.
-    + assumption.
-    + destruct H; [right | left]; assumption.
+  apply Ty_Tm_mutind; intros; constructor; assumption.
 Qed.
 
-Lemma tmeq_trans :
-  forall s t u, (s ===tm u) /\ (u ===tm t) -> s ===tm t.
-Proof.
-  intros. destruct H as [HS HT].
-  generalize dependent t. induction HS; intros u H1.
-  - assumption.
-  - apply multi_step with T2.
-    + assumption.
-    + apply IHHS. assumption.
-Qed.
+Definition tyeval_refl := proj1 eval_refl.
+Definition tmeval_refl := proj2 eval_refl.
 
-Lemma multi_step_implies_tmeq :
-  forall s t, multi tm_eval_step s t -> s ===tm t.
-Proof.
-  intros. induction H.
-  - apply multi_refl.
-  - apply multi_step with T2.
-    + left. assumption.
-    + apply IHmulti.
-Qed.
-
-Lemma tyeval_refl :
-  forall T, T ==>ty T.
-Proof.
-  induction T.
-  - apply TST_Var.
-  - apply TST_Pi; assumption.
-  - apply TST_App; [assumption | apply tmeval_refl].
-  - apply TST_Unit.
-Qed.
-
+(* Type equality *)
 Lemma tyeq_sym :
   forall S T, S ===ty T -> T ===ty S.
-Proof.
-  intros. induction H.
-  - apply multi_refl.
-  - apply tyeq_append with T2. split.
-    + assumption.
-    + destruct H; [right | left]; assumption.
-Qed.
+Proof. intros. apply clos_rst1n_sym. assumption. Qed.
 
 Lemma tyeq_trans :
   forall S T U, (S ===ty U) /\ (U ===ty T) -> S ===ty T.
 Proof.
-  intros. destruct H as [HS HT].
-  generalize dependent T. induction HS; intros U H1.
-  - assumption.
-  - apply multi_step with T2.
-    + assumption.
-    + apply IHHS. assumption.
+  intros. destruct H as [H1 H2].
+  eapply clos_rst1n_trans; eassumption.
 Qed.
 
-Lemma multi_step_implies_tyeq :
-  forall S T, multi ty_eval_step S T -> S ===ty T.
+(* Renaming and weakening *)
+Lemma ren_eval :
+  (forall t1 t2,
+   t1 ==>tm t2 ->
+   forall xi,
+   (ren_Tm xi t1) ==>tm (ren_Tm xi t2))
+  /\
+  (forall T1 T2,
+   T1 ==>ty T2 ->
+   forall xi,
+   (ren_Ty xi T1) ==>ty (ren_Ty xi T2)).
 Proof.
-  intros. induction H.
-  - apply multi_refl.
-  - apply multi_step with T2.
-    + left. assumption.
-    + apply IHmulti.
-Qed.
-
-(* Renaming *)
-Lemma ren_tm_betared : forall t v xi,
-  ren_Tm xi (tm_tm_betared t v) =
-  tm_tm_betared (ren_Tm (upRen_Tm_Tm xi) t) (ren_Tm xi v).
-Proof.
-  intros. unfold tm_tm_betared.
-  rewrite renRen_Tm. rewrite substRen_Tm.
-  rewrite renSubst_Tm. rewrite substRen_Tm.
-  apply ext_Tm. intros n. destruct n; unfold core.funcomp, sigma_tm_one; simpl.
-  - rewrite renRen_Tm. rewrite renRen_Tm. rewrite renRen_Tm.
-    apply extRen_Tm. intros m. reflexivity.
-  - reflexivity.
-Qed.
-
-Lemma ren_ty_tm_betared : forall T v xi,
-  ren_Ty xi (ty_tm_betared T v) =
-  ty_tm_betared (ren_Ty (upRen_Tm_Tm xi) T) (ren_Tm xi v).
-Proof.
-  intros. unfold ty_tm_betared.
-  rewrite renRen_Ty. rewrite substRen_Ty.
-  rewrite renSubst_Ty. rewrite substRen_Ty.
-  apply ext_Ty. intros n. destruct n; unfold core.funcomp, sigma_tm_one; simpl.
-  - rewrite renRen_Tm. rewrite renRen_Tm. rewrite renRen_Tm.
-    apply extRen_Tm. intros m. reflexivity.
-  - reflexivity.
-Qed.
-
-Lemma ren_tmeval : forall t1 t2,
-  t1 ==>tm t2 ->
-  forall xi,
-  (ren_Tm xi t1) ==>tm (ren_Tm xi t2).
-Proof.
-  intros t1 t2 H. induction H; intros; asolve;
-  try (constructor;
-       try apply IHtm_eval_step;
-       try apply IHtm_eval_step1;
-       try apply IHtm_eval_step2
-    ).
+  apply tm_ty_eval_step_mutind; intros; asolve; try (constructor; auto; fail).
   - subst t'. eapply TMST_Red.
-    + eapply IHtm_eval_step1.
-    + eapply IHtm_eval_step2.
-    + apply ren_tm_betared.
-Qed.
-
-Lemma ren_tmeq : forall t1 t2,
-  t1 ===tm t2 ->
-  forall xi,
-  (ren_Tm xi t1) ===tm (ren_Tm xi t2).
-Proof.
-  intros t1 t2 H. induction H; intros; asolve.
-  - apply multi_refl.
-  - apply multi_step with (T2:=ren_Tm xi T2).
-    + destruct H; [left | right]; apply ren_tmeval; assumption.
-    + apply IHmulti.
-Qed.
-
-Lemma ren_tyeval : forall T1 T2,
-  T1 ==>ty T2 ->
-  forall xi,
-  (ren_Ty xi T1) ==>ty (ren_Ty xi T2).
-Proof.
-  intros T1 T2 H. induction H; intros; asolve.
-  - constructor.
-  - constructor.
-  - constructor; [apply IHty_eval_step1 | apply IHty_eval_step2].
-  - constructor; [apply IHty_eval_step | apply ren_tmeval; assumption].
+    + apply H.
+    + apply H0.
+    + unfold tm_tm_betared. asolve.
+      apply ext_Tm. intros [|n]; asolve.
   - subst S. eapply TST_Red.
-    + eapply IHty_eval_step.
-    + eapply ren_tmeval. eassumption.
-    + apply ren_ty_tm_betared.
+    + apply H.
+    + apply H0.
+    + unfold ty_tm_betared. asolve.
+      apply ext_Ty. intros [|n]; asolve.
 Qed.
+
+Definition ren_tmeval := proj1 ren_eval.
+Definition ren_tyeval := proj2 ren_eval.
 
 Lemma ren_tyeq : forall T1 T2,
   T1 ===ty T2 ->
   forall xi,
   (ren_Ty xi T1) ===ty (ren_Ty xi T2).
 Proof.
-  intros T1 T2 H. induction H; intros; asolve.
-  - apply multi_refl.
-  - apply multi_step with (T2:=ren_Ty xi T2).
-    + destruct H; [left | right]; apply ren_tyeval; assumption.
-    + apply IHmulti.
+  intros T1 T2 H. induction H as [T | T1 T2 T3 H H0 IH]; intros; asolve.
+  - apply rst1n_refl.
+  - eapply rst1n_trans.
+    + destruct H; [left | right]; apply ren_tyeval; eassumption.
+    + apply IH.
+Qed.
+
+Lemma ren_kieval : forall K J,
+  K ==>ki J ->
+  forall xi, ren_Ki xi K ==>ki ren_Ki xi J.
+Proof.
+  intros K J H. induction H; intros xi.
+  - unfold ren_Ki. simpl. apply KST_Star.
+  - rewrite ren_Ki_Pi. rewrite ren_Ki_Pi.
+    apply KST_Pi.
+    + apply ren_tyeval. assumption.
+    + apply IHki_eval_step.
 Qed.
 
 Lemma ren_kieq : forall K J,
   K ===ki J ->
   forall xi, ren_Ki xi K ===ki ren_Ki xi J.
 Proof.
-  intros K J H. induction H; intros xi.
-  - unfold ren_Ki. simpl. apply KiEq_Star.
-  - rewrite ren_Ki_Pi. rewrite ren_Ki_Pi.
-    apply KiEq_Pi.
+  intros K J H. induction H as [K | K1 K2 K3 H H0 IH]; intros xi.
+  - apply rst1n_refl.
+  - eapply rst1n_trans.
+    + destruct H; [left | right]; apply ren_kieval; eassumption.
+    + apply IH.
+Qed.
+
+Lemma tm_lookup_tmshift : forall Gamma x,
+  tm_lookup (map tmshift_decl Gamma) x = option_map (ren_Ty Datatypes.S) (tm_lookup Gamma x).
+Proof.
+  intros Gamma. induction Gamma as [|[K|T] Gamma' IH]; intros [|x]; asolve.
+Qed.
+
+Lemma ty_lookup_tmshift : forall Gamma X,
+  ty_lookup (map tmshift_decl Gamma) X = option_map (ren_Ki Datatypes.S) (ty_lookup Gamma X).
+Proof.
+  intros Gamma. induction Gamma as [|[K|T] Gamma' IH]; intros [|x]; asolve.
+Qed.
+
+Lemma tm_lookup_up_push : forall Gamma Gamma' xi T,
+  (forall x S, tm_lookup Gamma x = Some S -> tm_lookup Gamma' (xi x) = Some (ren_Ty xi S)) ->
+  forall x S,
+    tm_lookup (Gamma ,: T) x = Some S ->
+    tm_lookup (Gamma' ,: {ren_Ty xi T}) (upRen_Tm_Tm xi x) = Some (ren_Ty (upRen_Tm_Tm xi) S).
+Proof.
+  intros Gamma Gamma' xi T Hxi x S Hx.
+  destruct x as [|x'].
+  - inversion Hx; subst. asolve.
+  - simpl in Hx. rewrite tm_lookup_tmshift in Hx.
+    destruct (tm_lookup Gamma x') as [S1|] eqn:EqG; try discriminate.
+    inversion Hx. asolve.
+    rewrite tm_lookup_tmshift. rewrite (Hxi x' S1 EqG). simpl. asolve.
+Qed.
+
+Lemma ty_lookup_up_push : forall Gamma Gamma' xi T,
+  (forall X K, ty_lookup Gamma X = Some K -> ty_lookup Gamma' X = Some (ren_Ki xi K)) ->
+  forall X K,
+    ty_lookup (Gamma ,: T) X = Some K ->
+    ty_lookup (Gamma' ,: {ren_Ty xi T}) X = Some (ren_Ki (upRen_Tm_Tm xi) K).
+Proof.
+  intros Gamma Gamma' xi T Hxi X K HX.
+  simpl in HX. rewrite ty_lookup_tmshift in HX.
+  destruct (ty_lookup Gamma X) as [K1|] eqn:EqG; try discriminate.
+  inversion HX. simpl. rewrite ty_lookup_tmshift. rewrite (Hxi X K1 EqG).
+  asolve.
+Qed.
+
+Lemma ren_typing :
+  (forall Gamma T K,
+   <[[ Gamma |-- T \in K ]]> ->
+   forall Gamma' xi,
+   (forall x S, tm_lookup Gamma x = Some S -> tm_lookup Gamma' (xi x) = Some (ren_Ty xi S)) ->
+   (forall X J, ty_lookup Gamma X = Some J -> ty_lookup Gamma' X = Some (ren_Ki xi J)) ->
+   <[[ Gamma' |-- {ren_Ty xi T} \in {ren_Ki xi K} ]]>)
+  /\
+  (forall Gamma t T,
+   <[ Gamma |-- t \in T ]> ->
+   forall Gamma' xi,
+   (forall x S, tm_lookup Gamma x = Some S -> tm_lookup Gamma' (xi x) = Some (ren_Ty xi S)) ->
+   (forall X J, ty_lookup Gamma X = Some J -> ty_lookup Gamma' X = Some (ren_Ki xi J)) ->
+   <[ Gamma' |-- {ren_Tm xi t} \in {ren_Ty xi T} ]>)
+  /\
+  (forall Gamma K,
+   wf_kind Gamma K ->
+   forall Gamma' xi,
+   (forall x S, tm_lookup Gamma x = Some S -> tm_lookup Gamma' (xi x) = Some (ren_Ty xi S)) ->
+   (forall X J, ty_lookup Gamma X = Some J -> ty_lookup Gamma' X = Some (ren_Ki xi J)) ->
+   wf_kind Gamma' (ren_Ki xi K)).
+Proof.
+  apply has_kind_has_type_wf_kind_mutind; intros.
+  - apply K_Var. apply H0. assumption.
+  - subst GammaS. eapply K_Pi.
+    + apply H; assumption.
+    + reflexivity.
+    + apply H0.
+      * apply tm_lookup_up_push. assumption.
+      * apply ty_lookup_up_push. assumption.
+  - subst GammaS. rewrite ren_Ki_Pi. eapply K_Abs.
+    + apply H; assumption.
+    + reflexivity.
+    + apply H0.
+      * apply tm_lookup_up_push. assumption.
+      * apply ty_lookup_up_push. assumption.
+  - subst K'.
+    assert (HS' : <[[ Gamma' |-- {ren_Ty xi S} \in {KiPi (ren_Ty xi T) (ren_Ki (upRen_Tm_Tm xi) K)} ]]>).
+    { rewrite <- ren_Ki_Pi. apply H; assumption. }
+    cbn [ren_Ty]. eapply K_App.
+    + eassumption.
+    + apply H0; assumption.
+    + unfold ki_tm_betared, ren_Ki. substify. asolve.
+  - eapply K_Conv.
+    + apply H; assumption.
+    + apply ren_kieq. assumption.
+    + apply H0; assumption.
+  - apply K_Unit.
+  - apply T_Var. apply H. assumption.
+  - subst GammaS. eapply T_Abs.
+    + apply H; assumption.
+    + reflexivity.
+    + apply H0.
+      * apply tm_lookup_up_push. assumption.
+      * apply ty_lookup_up_push. assumption.
+  - subst S'. eapply T_App.
+    + apply H; assumption.
+    + apply H0; assumption.
+    + change (ren_Ty xi (ty_tm_betared S t2)
+        = ty_tm_betared (ren_Ty (upRen_Tm_Tm xi) S) (ren_Tm xi t2)).
+      unfold ty_tm_betared. asolve.
+  - eapply T_Conv.
+    + apply H; assumption.
     + apply ren_tyeq. assumption.
-    + apply IHki_eq.
+    + apply H0; assumption.
+  - apply T_Unit.
+  - unfold ren_Ki. simpl. apply WfK_Star.
+  - subst GammaS. rewrite ren_Ki_Pi. eapply WfK_Pi.
+    + apply H; assumption.
+    + reflexivity.
+    + apply H0.
+      * apply tm_lookup_up_push. assumption.
+      * apply ty_lookup_up_push. assumption.
+Qed.
+
+Definition ren_kinding := proj1 ren_typing.
+Definition ren_has_type := proj1 (proj2 ren_typing).
+Definition ren_wf_kind := proj2 (proj2 ren_typing).
+
+Lemma append_tm_decl_kinding : forall Gamma T K S,
+  <[[ Gamma |-- T \in K ]]> ->
+  <[[ Gamma ,: S |-- {ren_Ty Datatypes.S T} \in {ren_Ki Datatypes.S K} ]]>.
+Proof.
+  intros Gamma T K S H.
+  eapply ren_kinding.
+  - eassumption.
+  - intros y T' Hy. simpl. rewrite tm_lookup_tmshift. rewrite Hy. reflexivity.
+  - intros X J HX. simpl. rewrite ty_lookup_tmshift. rewrite HX. reflexivity.
 Qed.
 
 (* Substitution *)
-Lemma subst_tm_betared : forall t v sigma,
-  subst_Tm sigma (tm_tm_betared t v) =
-  tm_tm_betared (subst_Tm (up_Tm_Tm sigma) t) (subst_Tm sigma v).
-Proof.
-  intros. unfold tm_tm_betared.
-  rewrite renSubst_Tm. rewrite substSubst_Tm.
-  rewrite substSubst_Tm. rewrite substRen_Tm.
-  apply ext_Tm. intros n. destruct n; unfold core.funcomp, sigma_tm_one; simpl.
-  - rewrite renSubst_Tm. rewrite renRen_Tm.
-    transitivity (subst_Tm sigma v).
-    + apply ext_Tm. intros m. unfold core.funcomp. reflexivity.
-    + symmetry. rewrite (extRen_Tm (core.funcomp Nat.pred S) id (fun m => eq_refl)).
-      apply rinstId'_Tm.
-  - unfold core.funcomp. rewrite renSubst_Tm.
-    symmetry.
-    transitivity (ren_Tm Nat.pred (ren_Tm unscoped.shift (sigma n))).
-    + f_equal. rewrite (rinstInst'_Tm unscoped.shift (sigma n)).
-      apply ext_Tm. intros m. unfold core.funcomp. simpl. reflexivity.
-    + rewrite renRen_Tm.
-      rewrite (extRen_Tm (core.funcomp Nat.pred unscoped.shift) id (fun m => eq_refl)).
-      apply rinstId'_Tm.
-Qed.
-
 Lemma subst_ty_tm_betared : forall T v sigma,
   subst_Ty sigma (ty_tm_betared T v) =
   ty_tm_betared (subst_Ty (up_Tm_Tm sigma) T) (subst_Tm sigma v).
 Proof.
-  intros. unfold ty_tm_betared.
-  rewrite renSubst_Ty. rewrite substSubst_Ty.
-  rewrite substSubst_Ty. rewrite substRen_Ty.
-  apply ext_Ty. intros n. destruct n; unfold core.funcomp, sigma_tm_one; simpl.
-  - rewrite renSubst_Tm. rewrite renRen_Tm.
-    transitivity (subst_Tm sigma v).
-    + apply ext_Tm. intros m. unfold core.funcomp. reflexivity.
-    + symmetry. rewrite (extRen_Tm (core.funcomp Nat.pred S) id (fun m => eq_refl)).
-      apply rinstId'_Tm.
-  - unfold core.funcomp. rewrite renSubst_Tm.
-    symmetry.
-    transitivity (ren_Tm Nat.pred (ren_Tm unscoped.shift (sigma n))).
-    + f_equal. rewrite (rinstInst'_Tm unscoped.shift (sigma n)).
-      apply ext_Tm. intros m. unfold core.funcomp. simpl. reflexivity.
-    + rewrite renRen_Tm.
-      rewrite (extRen_Tm (core.funcomp Nat.pred unscoped.shift) id (fun m => eq_refl)).
-      apply rinstId'_Tm.
+  intros. unfold ty_tm_betared. asolve.
+  apply ext_Ty. intros [|n]; asolve.
 Qed.
 
-Lemma subst_tmeval : forall t1 t2,
-  t1 ==>tm t2 ->
-  forall sigma,
-  (subst_Tm sigma t1) ==>tm (subst_Tm sigma t2).
+Lemma subst_eval :
+  (forall t1 t2,
+   t1 ==>tm t2 ->
+   forall sigma,
+   (subst_Tm sigma t1) ==>tm (subst_Tm sigma t2))
+  /\
+  (forall T1 T2,
+   T1 ==>ty T2 ->
+   forall sigma,
+   (subst_Ty sigma T1) ==>ty (subst_Ty sigma T2)).
 Proof.
-  intros t1 t2 H. induction H; intros; asolve;
-  try (constructor;
-       try apply IHtm_eval_step;
-       try apply IHtm_eval_step1;
-       try apply IHtm_eval_step2
-    ).
-  - apply tmeval_refl.
+  apply tm_ty_eval_step_mutind; intros; asolve; try (constructor; auto; fail); try apply tmeval_refl.
   - subst t'. eapply TMST_Red.
-    + eapply IHtm_eval_step1.
-    + eapply IHtm_eval_step2.
-    + apply subst_tm_betared.
-Qed.
-
-Lemma subst_tmeq : forall t1 t2,
-  t1 ===tm t2 ->
-  forall sigma,
-  (subst_Tm sigma t1) ===tm (subst_Tm sigma t2).
-Proof.
-  intros t1 t2 H. induction H; intros.
-  - apply multi_refl.
-  - apply multi_step with (T2:=subst_Tm sigma T2).
-    + destruct H; [left|right]; apply subst_tmeval; assumption.
-    + apply IHmulti.
-Qed.
-
-Lemma subst_tyeval : forall T1 T2,
-  T1 ==>ty T2 ->
-  forall sigma,
-  (subst_Ty sigma T1) ==>ty (subst_Ty sigma T2).
-Proof.
-  intros T1 T2 H. induction H; intros; asolve.
-  - constructor.
-  - constructor.
-  - constructor; [apply IHty_eval_step1 | apply IHty_eval_step2].
-  - constructor; [apply IHty_eval_step | apply subst_tmeval; assumption].
+    + apply H.
+    + apply H0.
+    + unfold tm_tm_betared. asolve.
+      apply ext_Tm. intros [|n]; asolve.
   - subst S. eapply TST_Red.
-    + eapply IHty_eval_step.
-    + eapply subst_tmeval. eassumption.
+    + apply H.
+    + apply H0.
     + apply subst_ty_tm_betared.
 Qed.
+
+Definition subst_tmeval := proj1 subst_eval.
+Definition subst_tyeval := proj2 subst_eval.
 
 Lemma subst_tyeq : forall T1 T2,
   T1 ===ty T2 ->
   forall sigma,
   (subst_Ty sigma T1) ===ty (subst_Ty sigma T2).
 Proof.
-  intros T1 T2 H. induction H; intros.
-  - apply multi_refl.
-  - apply multi_step with (T2:=subst_Ty sigma T2).
-    + destruct H; [left|right]; apply subst_tyeval; assumption.
-    + apply IHmulti.
+  intros T1 T2 H. induction H as [T | T1 T2 T3 H H0 IH]; intros.
+  - apply rst1n_refl.
+  - eapply rst1n_trans.
+    + destruct H; [left|right]; apply subst_tyeval; eassumption.
+    + apply IH.
+Qed.
+
+Lemma subst_kieval : forall K J,
+  K ==>ki J ->
+  forall sigma, subst_Ki sigma K ==>ki subst_Ki sigma J.
+Proof.
+  intros K J H. induction H; intros sigma.
+  - simpl. apply KST_Star.
+  - simpl. apply KST_Pi.
+    + apply subst_tyeval. assumption.
+    + apply IHki_eval_step.
 Qed.
 
 Lemma subst_kieq : forall K J,
   K ===ki J ->
   forall sigma, subst_Ki sigma K ===ki subst_Ki sigma J.
 Proof.
-  intros K J H. induction H; intros sigma.
-  - simpl. apply KiEq_Star.
-  - simpl. apply KiEq_Pi.
-    + apply subst_tyeq. assumption.
-    + apply IHki_eq.
+  intros K J H. induction H as [K | K1 K2 K3 H H0 IH]; intros sigma.
+  - apply rst1n_refl.
+  - eapply rst1n_trans.
+    + destruct H; [left | right]; apply subst_kieval; eassumption.
+    + apply IH.
 Qed.
 
-(* weakening / substitution helpers for the self-shifted Gamma *)
-Lemma ren_shift_up_ty : forall xi (T : Ty),
-  ren_Ty (upRen_Tm_Tm xi) (ren_Ty Datatypes.S T) = ren_Ty Datatypes.S (ren_Ty xi T).
-Proof.
-  intros. rewrite renRen_Ty. rewrite renRen_Ty.
-  apply extRen_Ty. intros n. reflexivity.
-Qed.
-
-Lemma subst_shift_up_ty : forall sigma (T : Ty),
-  subst_Ty (up_Tm_Tm sigma) (ren_Ty Datatypes.S T) = ren_Ty Datatypes.S (subst_Ty sigma T).
-Proof.
-  intros. rewrite renSubst_Ty. rewrite substRen_Ty.
-  apply ext_Ty. intros n. reflexivity.
-Qed.
-
-Lemma nth_error_up_cons : forall Gamma Gamma' xi T,
-  (forall x S, nth_error Gamma x = Some S -> nth_error Gamma' (xi x) = Some (ren_Ty xi S)) ->
+Lemma tm_lookup_subst_push : forall Gamma Gamma' sigma T,
+  (forall x S, tm_lookup Gamma x = Some S -> <[ Gamma' |-- {sigma x} \in {subst_Ty sigma S} ]>) ->
   forall x S,
-    nth_error ((ren_Ty Datatypes.S T) :: map (ren_Ty Datatypes.S) Gamma) x = Some S ->
-    nth_error ((ren_Ty Datatypes.S (ren_Ty xi T)) :: map (ren_Ty Datatypes.S) Gamma') (upRen_Tm_Tm xi x) = Some (ren_Ty (upRen_Tm_Tm xi) S).
+    tm_lookup (Gamma ,: T) x = Some S ->
+    <[ Gamma' ,: {subst_Ty sigma T} |-- {up_Tm_Tm sigma x} \in {subst_Ty (up_Tm_Tm sigma) S} ]>.
 Proof.
-  intros Gamma Gamma' xi T Hxi x S Hx.
-  destruct x as [|x']; simpl in Hx.
-  - inversion Hx; subst. simpl. rewrite ren_shift_up_ty. reflexivity.
-  - rewrite nth_error_map in Hx.
-    destruct (nth_error Gamma x') as [S1|] eqn:EqG; try discriminate.
-    simpl in Hx. inversion Hx; subst.
-    simpl. rewrite nth_error_map. rewrite (Hxi x' S1 EqG). simpl.
-    rewrite ren_shift_up_ty. reflexivity.
-Qed.
-
-Lemma ren_typing :
-  (forall Delta Gamma T K,
-   <[[ Delta | Gamma |-- T \in K ]]> ->
-   wf_Delta Delta ->
-   forall Gamma' xi,
-   (forall x S, nth_error Gamma x = Some S -> nth_error Gamma' (xi x) = Some (ren_Ty xi S)) ->
-   <[[ Delta | Gamma' |-- {ren_Ty xi T} \in {ren_Ki xi K} ]]>)
-  /\
-  (forall Delta Gamma t T,
-   <[ Delta | Gamma |-- t \in T ]> ->
-   wf_Delta Delta ->
-   forall Gamma' xi,
-   (forall x S, nth_error Gamma x = Some S -> nth_error Gamma' (xi x) = Some (ren_Ty xi S)) ->
-   <[ Delta | Gamma' |-- {ren_Tm xi t} \in {ren_Ty xi T} ]>).
-Proof.
-  apply has_kind_has_type_mutind; intros.
-  - rewrite (wfDelta_ren_Ki Delta X K xi H e). apply K_Var. assumption.
-  - subst GammaS. eapply K_Pi.
-    + apply H; assumption.
-    + reflexivity.
-    + apply H0; try assumption. apply nth_error_up_cons. assumption.
-  - subst K'.
-    assert (HS' : <[[ Delta | Gamma' |-- {ren_Ty xi S} \in {KiPi (ren_Ty xi T) (ren_Ki (upRen_Tm_Tm xi) K)} ]]>).
-    { rewrite <- ren_Ki_Pi. apply H; assumption. }
-    eapply K_App.
-    + exact HS'.
-    + apply H0; assumption.
-    + apply ren_ki_tm_betared.
-  - eapply K_Conv.
-    + apply H; assumption.
-    + apply ren_kieq. assumption.
-  - apply K_Unit.
-  - apply T_Var. apply H0. assumption.
-  - subst GammaS. eapply T_Abs.
-    + apply H; assumption.
-    + reflexivity.
-    + apply H0; try assumption. apply nth_error_up_cons. assumption.
-  - subst S'. eapply T_App.
-    + apply H; assumption.
-    + apply H0; assumption.
-    + apply ren_ty_tm_betared.
-  - eapply T_Conv.
-    + apply H; assumption.
-    + apply ren_tyeq. assumption.
-    + apply H0; assumption.
-  - apply T_Unit.
-Qed.
-
-Definition ren_kinding := proj1 ren_typing.
-Definition ren_has_type := proj2 ren_typing.
-
-Lemma nth_error_subst_cons : forall Delta Gamma Gamma' sigma T,
-  wf_Delta Delta ->
-  (forall x S, nth_error Gamma x = Some S -> <[ Delta | Gamma' |-- {sigma x} \in {subst_Ty sigma S} ]>) ->
-  forall x S,
-    nth_error ((ren_Ty Datatypes.S T) :: map (ren_Ty Datatypes.S) Gamma) x = Some S ->
-    <[ Delta | (ren_Ty Datatypes.S (subst_Ty sigma T)) :: map (ren_Ty Datatypes.S) Gamma' |-- {up_Tm_Tm sigma x} \in {subst_Ty (up_Tm_Tm sigma) S} ]>.
-Proof.
-  intros Delta Gamma Gamma' sigma T HWD Hsig x S Hx.
-  destruct x as [|x']; simpl in Hx.
-  - inversion Hx; subst. simpl. rewrite subst_shift_up_ty. apply T_Var. reflexivity.
-  - rewrite nth_error_map in Hx.
-    destruct (nth_error Gamma x') as [S1|] eqn:EqG; try discriminate.
-    simpl in Hx. inversion Hx; subst.
-    simpl. rewrite subst_shift_up_ty.
+  intros Gamma Gamma' sigma T Hsig x S Hx.
+  destruct x as [|x'].
+  - inversion Hx; subst. asolve. apply T_Var. asolve.
+  - simpl in Hx. rewrite tm_lookup_tmshift in Hx.
+    destruct (tm_lookup Gamma x') as [S1|] eqn:EqG; try discriminate.
+    inversion Hx; subst.
+    replace (subst_Ty (up_Tm_Tm sigma) (ren_Ty Datatypes.S S1)) with (ren_Ty Datatypes.S (subst_Ty sigma S1)) by asolve.
+    simpl.
     eapply ren_has_type.
     + apply Hsig. eassumption.
-    + assumption.
-    + intros y T' Hy. simpl. rewrite nth_error_map. rewrite Hy. reflexivity.
+    + intros y T' Hy. simpl. rewrite tm_lookup_tmshift. rewrite Hy. reflexivity.
+    + intros X K HX. simpl. rewrite ty_lookup_tmshift. rewrite HX. reflexivity.
+Qed.
+
+Lemma ty_lookup_subst_push : forall Gamma Gamma' sigma T,
+  (forall X K, ty_lookup Gamma X = Some K -> ty_lookup Gamma' X = Some (subst_Ki sigma K)) ->
+  forall X K,
+    ty_lookup (Gamma ,: T) X = Some K ->
+    ty_lookup (Gamma' ,: {subst_Ty sigma T}) X = Some (subst_Ki (up_Tm_Tm sigma) K).
+Proof.
+  intros Gamma Gamma' sigma T Hsig X K HX.
+  simpl in HX. rewrite ty_lookup_tmshift in HX.
+  destruct (ty_lookup Gamma X) as [K1|] eqn:EqG; try discriminate.
+  inversion HX; subst.
+  simpl. rewrite ty_lookup_tmshift. rewrite (Hsig X K1 EqG).
+  simpl. f_equal. symmetry. unfold ren_Ki. asolve. apply ext_Ki. intros n. asolve. apply rinstInst'_Tm.
 Qed.
 
 Lemma subst_typing :
-  (forall Delta Gamma T K,
-   <[[ Delta | Gamma |-- T \in K ]]> ->
-   wf_Delta Delta ->
+  (forall Gamma T K,
+   <[[ Gamma |-- T \in K ]]> ->
    forall Gamma' sigma,
-   (forall x S, nth_error Gamma x = Some S -> <[ Delta | Gamma' |-- {sigma x} \in {subst_Ty sigma S} ]>) ->
-   <[[ Delta | Gamma' |-- {subst_Ty sigma T} \in {subst_Ki sigma K} ]]>)
+   (forall x S, tm_lookup Gamma x = Some S -> <[ Gamma' |-- {sigma x} \in {subst_Ty sigma S} ]>) ->
+   (forall X J, ty_lookup Gamma X = Some J -> ty_lookup Gamma' X = Some (subst_Ki sigma J)) ->
+   <[[ Gamma' |-- {subst_Ty sigma T} \in {subst_Ki sigma K} ]]>)
   /\
-  (forall Delta Gamma t T,
-   <[ Delta | Gamma |-- t \in T ]> ->
-   wf_Delta Delta ->
+  (forall Gamma t T,
+   <[ Gamma |-- t \in T ]> ->
    forall Gamma' sigma,
-   (forall x S, nth_error Gamma x = Some S -> <[ Delta | Gamma' |-- {sigma x} \in {subst_Ty sigma S} ]>) ->
-   <[ Delta | Gamma' |-- {subst_Tm sigma t} \in {subst_Ty sigma T} ]>).
+   (forall x S, tm_lookup Gamma x = Some S -> <[ Gamma' |-- {sigma x} \in {subst_Ty sigma S} ]>) ->
+   (forall X J, ty_lookup Gamma X = Some J -> ty_lookup Gamma' X = Some (subst_Ki sigma J)) ->
+   <[ Gamma' |-- {subst_Tm sigma t} \in {subst_Ty sigma T} ]>)
+  /\
+  (forall Gamma K,
+   wf_kind Gamma K ->
+   forall Gamma' sigma,
+   (forall x S, tm_lookup Gamma x = Some S -> <[ Gamma' |-- {sigma x} \in {subst_Ty sigma S} ]>) ->
+   (forall X J, ty_lookup Gamma X = Some J -> ty_lookup Gamma' X = Some (subst_Ki sigma J)) ->
+   wf_kind Gamma' (subst_Ki sigma K)).
 Proof.
-  apply has_kind_has_type_mutind; intros.
-  - rewrite (H X K e sigma). apply K_Var. assumption.
-  - subst GammaS. eapply K_Pi with (GammaS := (ren_Ty Datatypes.S (subst_Ty sigma T)) :: map (ren_Ty Datatypes.S) Gamma').
+  apply has_kind_has_type_wf_kind_mutind; intros.
+  - apply K_Var. apply H0. assumption.
+  - subst GammaS. eapply K_Pi.
     + apply H; assumption.
     + reflexivity.
-    + apply H0; try assumption. eapply nth_error_subst_cons; eassumption.
+    + apply H0.
+      * apply tm_lookup_subst_push. assumption.
+      * apply ty_lookup_subst_push. assumption.
+  - subst GammaS. simpl. eapply K_Abs.
+    + apply H; assumption.
+    + reflexivity.
+    + apply H0.
+      * apply tm_lookup_subst_push. assumption.
+      * apply ty_lookup_subst_push. assumption.
   - subst K'. eapply K_App.
     + apply H; assumption.
     + apply H0; assumption.
-    + apply subst_ki_tm_betared.
+    + change (subst_Ki sigma (ki_tm_betared K t)
+        = ki_tm_betared (subst_Ki (up_Tm_Tm sigma) K) (subst_Tm sigma t)).
+      unfold ki_tm_betared. asolve.
+      apply ext_Ki. intros [|n]; asolve.
   - eapply K_Conv.
     + apply H; assumption.
     + apply subst_kieq. assumption.
+    + apply H0; assumption.
   - apply K_Unit.
-  - apply H0. assumption.
-  - subst GammaS. eapply T_Abs with (GammaS := (ren_Ty Datatypes.S (subst_Ty sigma T)) :: map (ren_Ty Datatypes.S) Gamma').
+  - apply H. assumption.
+  - subst GammaS. eapply T_Abs.
     + apply H; assumption.
     + reflexivity.
-    + apply H0; try assumption. eapply nth_error_subst_cons; eassumption.
+    + apply H0.
+      * apply tm_lookup_subst_push. assumption.
+      * apply ty_lookup_subst_push. assumption.
   - subst S'. eapply T_App.
     + apply H; assumption.
     + apply H0; assumption.
@@ -505,188 +411,382 @@ Proof.
     + apply subst_tyeq. assumption.
     + apply H0; assumption.
   - apply T_Unit.
+  - simpl. apply WfK_Star.
+  - subst GammaS. simpl. eapply WfK_Pi.
+    + apply H; assumption.
+    + reflexivity.
+    + apply H0.
+      * apply tm_lookup_subst_push. assumption.
+      * apply ty_lookup_subst_push. assumption.
 Qed.
 
 Definition subst_kinding := proj1 subst_typing.
-Definition subst_has_type := proj2 subst_typing.
+Definition subst_has_type := proj1 (proj2 subst_typing).
 
-(* context extension for wf *)
-Lemma wf_cons : forall Delta Gamma T,
-  wf_Delta Delta ->
-  wf Delta Gamma ->
-  <[[ Delta | Gamma |-- T \in * ]]> ->
-  wf Delta ((ren_Ty Datatypes.S T) :: map (ren_Ty Datatypes.S) Gamma).
+(* Shifting type variables *)
+Lemma tyshift_ren :
+  (forall T zeta, tyshift_Ty (ren_Ty zeta T) = ren_Ty zeta (tyshift_Ty T)) /\
+  (forall t zeta, tyshift_Tm (ren_Tm zeta t) = ren_Tm zeta (tyshift_Tm t)).
 Proof.
-  intros Delta Gamma T HWD HW HT x S Hx.
-  destruct x as [|x']; simpl in Hx.
-  - inversion Hx; subst.
-    eapply ren_kinding with (K := KiStar).
-    + exact HT.
-    + exact HWD.
-    + intros y S0 Hy. simpl. rewrite nth_error_map. rewrite Hy. reflexivity.
-  - rewrite nth_error_map in Hx.
-    destruct (nth_error Gamma x') as [S1|] eqn:EqG; try discriminate.
-    simpl in Hx. inversion Hx; subst.
-    eapply ren_kinding with (K := KiStar).
-    + exact (HW x' S1 EqG).
-    + exact HWD.
-    + intros y S0 Hy. simpl. rewrite nth_error_map. rewrite Hy. reflexivity.
+  apply Ty_Tm_mutind; intros; asolve; f_equal; auto.
 Qed.
 
-(* inversion for has_kind on a Pi-type, through arbitrarily many K_Conv wraps *)
-Lemma kinding_pi_form : forall Delta Gamma T S K,
-  <[[ Delta | Gamma |-- \:T, S \in K ]]> ->
-  <[[ Delta | Gamma |-- T \in * ]]> /\
-  <[[ Delta | (ren_Ty Datatypes.S T) :: map (ren_Ty Datatypes.S) Gamma |-- S \in * ]]>.
+Definition tyshift_ren_Ty := proj1 tyshift_ren.
+Definition tyshift_ren_Tm := proj2 tyshift_ren.
+
+Lemma tyshift_up : forall sigma n,
+  tyshift_Tm (up_Tm_Tm sigma n) = up_Tm_Tm (fun m => tyshift_Tm (sigma m)) n.
 Proof.
-  intros Delta Gamma T S K H.
-  remember <{{\:T,S}}> as Ty0.
+  intros. destruct n; asolve. apply tyshift_ren_Tm.
+Qed.
+
+Lemma tyshift_subst :
+  (forall T sigma,
+     tyshift_Ty (subst_Ty sigma T) = subst_Ty (fun n => tyshift_Tm (sigma n)) (tyshift_Ty T)) /\
+  (forall t sigma,
+     tyshift_Tm (subst_Tm sigma t) = subst_Tm (fun n => tyshift_Tm (sigma n)) (tyshift_Tm t)).
+Proof.
+  apply Ty_Tm_mutind; intros; asolve; f_equal; auto.
+  - rewrite H0. apply ext_Ty. apply tyshift_up.
+  - rewrite H0. apply ext_Ty. apply tyshift_up.
+  - rewrite H0. apply ext_Tm. apply tyshift_up.
+Qed.
+
+Definition tyshift_subst_Ty := proj1 tyshift_subst.
+Definition tyshift_subst_Tm := proj2 tyshift_subst.
+
+Lemma tyshift_subst_Ki : forall K sigma,
+  tyshift_Ki (subst_Ki sigma K) = subst_Ki (fun n => tyshift_Tm (sigma n)) (tyshift_Ki K).
+Proof.
+  intros K. induction K as [|T K IH]; intros sigma; simpl.
+  - reflexivity.
+  - rewrite tyshift_subst_Ty. rewrite IH. f_equal. apply ext_Ki. apply tyshift_up.
+Qed.
+
+Lemma tyshift_eval :
+  (forall t1 t2,
+   t1 ==>tm t2 ->
+   (tyshift_Tm t1) ==>tm (tyshift_Tm t2))
+  /\
+  (forall T1 T2,
+   T1 ==>ty T2 ->
+   (tyshift_Ty T1) ==>ty (tyshift_Ty T2)).
+Proof.
+  apply tm_ty_eval_step_mutind; intros; asolve; try (constructor; auto; fail).
+  - subst t'. eapply TMST_Red.
+    + apply H.
+    + apply H0.
+    + unfold tm_tm_betared. rewrite tyshift_subst_Tm.
+      apply ext_Tm. intros [|n]; asolve.
+  - subst S. eapply TST_Red.
+    + apply H.
+    + apply H0.
+    + unfold ty_tm_betared. rewrite tyshift_subst_Ty.
+      apply ext_Ty. intros [|n]; asolve.
+Qed.
+
+Definition tyshift_tmeval := proj1 tyshift_eval.
+Definition tyshift_tyeval := proj2 tyshift_eval.
+
+Lemma tyshift_tyeq : forall T1 T2,
+  T1 ===ty T2 ->
+  (tyshift_Ty T1) ===ty (tyshift_Ty T2).
+Proof.
+  intros T1 T2 H. induction H as [T | T1 T2 T3 H H0 IH]; intros.
+  - apply rst1n_refl.
+  - eapply rst1n_trans.
+    + destruct H; [left | right]; apply tyshift_tyeval; eassumption.
+    + apply IH.
+Qed.
+
+Lemma tyshift_kieval : forall K J,
+  K ==>ki J ->
+  tyshift_Ki K ==>ki tyshift_Ki J.
+Proof.
+  intros K J H. induction H; simpl.
+  - apply KST_Star.
+  - apply KST_Pi.
+    + apply tyshift_tyeval. assumption.
+    + apply IHki_eval_step.
+Qed.
+
+Lemma tyshift_kieq : forall K J,
+  K ===ki J ->
+  tyshift_Ki K ===ki tyshift_Ki J.
+Proof.
+  intros K J H. induction H as [T | T1 T2 T3 H H0 IH].
+  - apply rst1n_refl.
+  - eapply rst1n_trans.
+    + destruct H; [left | right]; apply tyshift_kieval; eassumption.
+    + apply IH.
+Qed.
+
+Lemma tm_lookup_tyshift_push : forall Gamma Gamma' T,
+  (forall x S, tm_lookup Gamma x = Some S -> tm_lookup Gamma' x = Some (tyshift_Ty S)) ->
+  forall x S,
+    tm_lookup (Gamma ,: T) x = Some S ->
+    tm_lookup (Gamma' ,: {tyshift_Ty T}) x = Some (tyshift_Ty S).
+Proof.
+  intros Gamma Gamma' T Hsh x S Hx.
+  destruct x as [|x'].
+  - inversion Hx; subst. asolve. rewrite tyshift_ren_Ty. reflexivity.
+  - simpl in Hx. rewrite tm_lookup_tmshift in Hx.
+    destruct (tm_lookup Gamma x') as [S1|] eqn:EqG; try discriminate.
+    inversion Hx. simpl. rewrite tm_lookup_tmshift.
+    rewrite (Hsh x' S1 EqG). rewrite tyshift_ren_Ty. reflexivity.
+Qed.
+
+Lemma ty_lookup_tyshift_push : forall Gamma Gamma' T,
+  (forall X K, ty_lookup Gamma X = Some K -> ty_lookup Gamma' (Datatypes.S X) = Some (tyshift_Ki K)) ->
+  forall X K,
+    ty_lookup (Gamma ,: T) X = Some K ->
+    ty_lookup (Gamma' ,: {tyshift_Ty T}) (Datatypes.S X) = Some (tyshift_Ki K).
+Proof.
+  intros Gamma Gamma' T Hsh X K HX.
+  simpl in HX. rewrite ty_lookup_tmshift in HX.
+  destruct (ty_lookup Gamma X) as [K1|] eqn:EqG; try discriminate.
+  inversion HX; subst.
+  simpl. rewrite ty_lookup_tmshift. rewrite (Hsh X K1 EqG).
+  unfold ren_Ki. rewrite tyshift_subst_Ki. reflexivity.
+Qed.
+
+Lemma tyshift_typing :
+  (forall Gamma T K,
+   <[[ Gamma |-- T \in K ]]> ->
+   forall Gamma',
+   (forall x S, tm_lookup Gamma x = Some S -> tm_lookup Gamma' x = Some (tyshift_Ty S)) ->
+   (forall X J, ty_lookup Gamma X = Some J -> ty_lookup Gamma' (Datatypes.S X) = Some (tyshift_Ki J)) ->
+   <[[ Gamma' |-- {tyshift_Ty T} \in {tyshift_Ki K} ]]>)
+  /\
+  (forall Gamma t T,
+   <[ Gamma |-- t \in T ]> ->
+   forall Gamma',
+   (forall x S, tm_lookup Gamma x = Some S -> tm_lookup Gamma' x = Some (tyshift_Ty S)) ->
+   (forall X J, ty_lookup Gamma X = Some J -> ty_lookup Gamma' (Datatypes.S X) = Some (tyshift_Ki J)) ->
+   <[ Gamma' |-- {tyshift_Tm t} \in {tyshift_Ty T} ]>)
+  /\
+  (forall Gamma K,
+   wf_kind Gamma K ->
+   forall Gamma',
+   (forall x S, tm_lookup Gamma x = Some S -> tm_lookup Gamma' x = Some (tyshift_Ty S)) ->
+   (forall X J, ty_lookup Gamma X = Some J -> ty_lookup Gamma' (Datatypes.S X) = Some (tyshift_Ki J)) ->
+   wf_kind Gamma' (tyshift_Ki K)).
+Proof.
+  apply has_kind_has_type_wf_kind_mutind; intros; simpl.
+  - apply K_Var. apply H0. assumption.
+  - subst GammaS. eapply K_Pi.
+    + apply H; assumption.
+    + reflexivity.
+    + apply H0.
+      * apply tm_lookup_tyshift_push. assumption.
+      * apply ty_lookup_tyshift_push. assumption.
+  - subst GammaS. eapply K_Abs.
+    + apply H; assumption.
+    + reflexivity.
+    + apply H0.
+      * apply tm_lookup_tyshift_push. assumption.
+      * apply ty_lookup_tyshift_push. assumption.
+  - subst K'. eapply K_App.
+    + apply H; assumption.
+    + apply H0; assumption.
+    + unfold ki_tm_betared. rewrite tyshift_subst_Ki.
+      apply ext_Ki. intros [|n]; asolve.
+  - eapply K_Conv.
+    + apply H; assumption.
+    + apply tyshift_kieq. assumption.
+    + apply H0; assumption.
+  - apply K_Unit.
+  - apply T_Var. apply H. assumption.
+  - subst GammaS. eapply T_Abs.
+    + apply H; assumption.
+    + reflexivity.
+    + apply H0.
+      * apply tm_lookup_tyshift_push. assumption.
+      * apply ty_lookup_tyshift_push. assumption.
+  - subst S'. eapply T_App.
+    + apply H; assumption.
+    + apply H0; assumption.
+    + unfold ty_tm_betared. rewrite tyshift_subst_Ty.
+      apply ext_Ty. intros [|n]; asolve.
+  - eapply T_Conv.
+    + apply H; assumption.
+    + apply tyshift_tyeq. assumption.
+    + apply H0; assumption.
+  - apply T_Unit.
+  - apply WfK_Star.
+  - subst GammaS. eapply WfK_Pi.
+    + apply H; assumption.
+    + reflexivity.
+    + apply H0.
+      * apply tm_lookup_tyshift_push. assumption.
+      * apply ty_lookup_tyshift_push. assumption.
+Qed.
+
+Definition tyshift_kinding := proj1 tyshift_typing.
+Definition tyshift_has_type := proj1 (proj2 tyshift_typing).
+Definition tyshift_wf_kind := proj2 (proj2 tyshift_typing).
+
+Lemma tm_lookup_tyshift : forall Gamma x,
+  tm_lookup (map tyshift_decl Gamma) x = option_map tyshift_Ty (tm_lookup Gamma x).
+Proof.
+  intros Gamma. induction Gamma as [|[K|T] Gamma' IH]; intros [|x]; asolve.
+Qed.
+
+Lemma ty_lookup_tyshift : forall Gamma X,
+  ty_lookup (map tyshift_decl Gamma) X = option_map tyshift_Ki (ty_lookup Gamma X).
+Proof.
+  intros Gamma. induction Gamma as [|[K|T] Gamma' IH]; intros [|x]; asolve.
+Qed.
+
+(* Regularity *)
+Lemma wf_ctx_tm_lookup : forall Gamma,
+  wf_ctx Gamma ->
+  forall x T, tm_lookup Gamma x = Some T -> <[[ Gamma |-- T \in * ]]>.
+Proof.
+  intros Gamma H. induction H; intros x U Hx.
+  - discriminate Hx.
+  - simpl in Hx. rewrite tm_lookup_tyshift in Hx.
+    destruct (tm_lookup Gamma x) as [S1|] eqn:EqG; try discriminate.
+    inversion Hx; subst.
+    change <{| * |}> with (tyshift_Ki KiStar).
+    eapply tyshift_kinding.
+    + eapply IHwf_ctx. eassumption.
+    + intros y S2 Hy. simpl. rewrite tm_lookup_tyshift. rewrite Hy. reflexivity.
+    + intros X J HX. simpl. rewrite ty_lookup_tyshift. rewrite HX. reflexivity.
+  - change <{| * |}> with (ren_Ki Datatypes.S KiStar).
+    destruct x as [|x'].
+    + inversion Hx; subst.
+      apply append_tm_decl_kinding. assumption.
+    + simpl in Hx. rewrite tm_lookup_tmshift in Hx.
+      destruct (tm_lookup Gamma x') as [S1|] eqn:EqG; try discriminate.
+      inversion Hx; subst.
+      apply append_tm_decl_kinding. eapply IHwf_ctx. eassumption.
+Qed.
+
+Lemma kinding_pi_form : forall Gamma T S K,
+  <[[ Gamma |-- ||:T, S \in K ]]> ->
+  <[[ Gamma |-- T \in * ]]> /\
+  <[[ Gamma ,: T |-- S \in * ]]>.
+Proof.
+  intros Gamma T S K H.
+  remember <{{||:T,S}}> as Ty0.
   generalize dependent HeqTy0.
   induction H; try discriminate; intros.
   - inversion HeqTy0; subst. split; assumption.
   - apply IHhas_kind. assumption.
 Qed.
 
-Lemma pop_subst_ty_tm_betared : forall T v,
-  ty_tm_betared T v =
-  subst_Ty (fun n => match n with 0 => v | Datatypes.S n' => TmVar n' end) T.
+Lemma pop_lookup : forall Gamma T' v,
+  <[ Gamma |-- v \in T' ]> ->
+  (forall x S, tm_lookup (Gamma ,: T') x = Some S ->
+   <[ Gamma |-- {scons v TmVar x} \in {subst_Ty (scons v TmVar) S} ]>) /\
+  (forall X K, ty_lookup (Gamma ,: T') X = Some K ->
+   ty_lookup Gamma X = Some (subst_Ki (scons v TmVar) K)).
 Proof.
-  intros. unfold ty_tm_betared.
-  rewrite substRen_Ty.
-  apply ext_Ty. intros n. destruct n; unfold core.funcomp, sigma_tm_one; simpl.
-  - rewrite renRen_Tm.
-    rewrite (extRen_Tm (core.funcomp Nat.pred S) id (fun m => eq_refl)).
-    apply rinstId'_Tm.
-  - reflexivity.
+  intros Gamma T' v Hv. split.
+  - intros [|x] S H.
+    + inversion H. asolve.
+    + simpl in H. rewrite tm_lookup_tmshift in H.
+      destruct (tm_lookup Gamma x) eqn:E; inversion H. asolve. apply T_Var. assumption.
+  - intros X K H. simpl in H. rewrite ty_lookup_tmshift in H.
+    destruct (ty_lookup Gamma X); inversion H. unfold ren_Ki. asolve. asolve.
 Qed.
 
-Lemma pop_subst_ki_tm_betared : forall K v,
-  ki_tm_betared K v =
-  subst_Ki (fun n => match n with 0 => v | Datatypes.S n' => TmVar n' end) K.
+Lemma pop_subst_kinding : forall T' Gamma S v,
+  <[[ Gamma ,: T' |-- S \in * ]]> ->
+  <[ Gamma |-- v \in T' ]> ->
+  <[[ Gamma |-- {ty_tm_betared S v} \in * ]]>.
 Proof.
-  intros. unfold ki_tm_betared.
-  rewrite substSubst_Ki.
-  apply ext_Ki. intros n. destruct n; unfold core.funcomp, sigma_tm_one; simpl.
-  - rewrite renSubst_Tm.
-    transitivity (subst_Tm TmVar v).
-    + apply ext_Tm. intros m. reflexivity.
-    + apply instId'_Tm.
-  - reflexivity.
+  intros. apply pop_lookup in H0 as [H1 H2].
+  unfold ty_tm_betared. change <{|*|}> with (subst_Ki (scons v TmVar) KiStar).
+  eapply subst_kinding; eassumption.
 Qed.
 
-Lemma pop_subst_tm_tm_betared : forall t v,
-  tm_tm_betared t v =
-  subst_Tm (fun n => match n with 0 => v | Datatypes.S n' => TmVar n' end) t.
+Lemma pop_subst_has_type : forall T' Gamma t S v,
+  <[ Gamma ,: T' |-- t \in S ]> ->
+  <[ Gamma |-- v \in T' ]> ->
+  <[ Gamma |-- {tm_tm_betared t v} \in {ty_tm_betared S v} ]>.
 Proof.
-  intros. unfold tm_tm_betared.
-  rewrite substRen_Tm.
-  apply ext_Tm. intros n. destruct n; unfold core.funcomp, sigma_tm_one; simpl.
-  - rewrite renRen_Tm.
-    rewrite (extRen_Tm (core.funcomp Nat.pred S) id (fun m => eq_refl)).
-    apply rinstId'_Tm.
-  - reflexivity.
+  intros. apply pop_lookup in H0 as [H1 H2].
+  unfold tm_tm_betared, ty_tm_betared.
+  eapply subst_has_type; eassumption.
 Qed.
 
-Lemma pop_subst_kinding : forall Delta T' Gamma T K v,
-  wf_Delta Delta ->
-  <[[ Delta | (ren_Ty Datatypes.S T') :: map (ren_Ty Datatypes.S) Gamma |-- T \in K ]]> ->
-  <[ Delta | Gamma |-- v \in T' ]> ->
-  <[[ Delta | Gamma |-- {subst_Ty (fun n => match n with
-                           0 => v | Datatypes.S n' => TmVar n' end) T}
-      \in {subst_Ki (fun n => match n with 0 => v | Datatypes.S n' => TmVar n' end) K} ]]>.
-Proof.
-  intros Delta T' Gamma T K v HWD HT Hv.
-  eapply subst_kinding.
-  - eassumption.
-  - assumption.
-  - intros x S0 Hx. destruct x as [|x']; simpl in Hx.
-    + inversion Hx; subst. simpl.
-      assert (Heq : subst_Ty (fun n => match n with
-                      0 => v | Datatypes.S n' => TmVar n' end) (ren_Ty Datatypes.S T') = T').
-      { rewrite renSubst_Ty. apply idSubst_Ty. intros m. reflexivity. }
-      rewrite Heq. assumption.
-    + rewrite nth_error_map in Hx.
-      destruct (nth_error Gamma x') as [S1|] eqn:EqG; try discriminate.
-      simpl in Hx. inversion Hx; subst.
-      assert (Heq : subst_Ty (fun n => match n with
-                      0 => v | Datatypes.S n' => TmVar n' end) (ren_Ty Datatypes.S S1) = S1).
-      { rewrite renSubst_Ty. apply idSubst_Ty. intros m. reflexivity. }
-      rewrite Heq. apply T_Var. assumption.
-Qed.
-
-Lemma pop_subst_has_type : forall Delta T' Gamma t T v,
-  wf_Delta Delta ->
-  <[ Delta | (ren_Ty Datatypes.S T') :: map (ren_Ty Datatypes.S) Gamma |-- t \in T ]> ->
-  <[ Delta | Gamma |-- v \in T' ]> ->
-  <[ Delta | Gamma |-- {subst_Tm (fun n => match n with
-                           0 => v | Datatypes.S n' => TmVar n' end) t}
-      \in {subst_Ty (fun n => match n with 0 => v | Datatypes.S n' => TmVar n' end) T} ]>.
-Proof.
-  intros Delta T' Gamma t T v HWD Ht Hv.
-  eapply subst_has_type.
-  - eassumption.
-  - assumption.
-  - intros x S0 Hx. destruct x as [|x']; simpl in Hx.
-    + inversion Hx; subst. simpl.
-      assert (Heq : subst_Ty (fun n => match n with
-                      0 => v | Datatypes.S n' => TmVar n' end) (ren_Ty Datatypes.S T') = T').
-      { rewrite renSubst_Ty. apply idSubst_Ty. intros m. reflexivity. }
-      rewrite Heq. assumption.
-    + rewrite nth_error_map in Hx.
-      destruct (nth_error Gamma x') as [S1|] eqn:EqG; try discriminate.
-      simpl in Hx. inversion Hx; subst.
-      assert (Heq : subst_Ty (fun n => match n with
-                      0 => v | Datatypes.S n' => TmVar n' end) (ren_Ty Datatypes.S S1) = S1).
-      { rewrite renSubst_Ty. apply idSubst_Ty. intros m. reflexivity. }
-      rewrite Heq. apply T_Var. assumption.
-Qed.
-
-(* Regularity *)
 Lemma regularity :
-  forall Delta Gamma t T,
-  <[ Delta | Gamma |-- t \in T ]> ->
-  wf_Delta Delta ->
-  wf Delta Gamma ->
-  <[[ Delta | Gamma |-- T \in * ]]>.
+  forall Gamma t T,
+  <[ Gamma |-- t \in T ]> ->
+  wf_ctx Gamma ->
+  <[[ Gamma |-- T \in * ]]>.
 Proof.
-  intros Delta Gamma t T H.
-  induction H; intros HWD HW.
-  - exact (HW x T H).
+  intros Gamma t T H.
+  induction H; intros HW.
+  - eapply wf_ctx_tm_lookup; eassumption.
   - subst GammaS. eapply K_Pi.
     + assumption.
     + reflexivity.
-    + apply IHhas_type; try assumption. apply wf_cons; assumption.
-  - pose proof (IHhas_type1 HWD HW) as HK.
+    + apply IHhas_type. apply WfC_Tm; assumption.
+  - pose proof (IHhas_type1 HW) as HK.
     apply kinding_pi_form in HK as [HKT HKS].
-    subst S'. rewrite pop_subst_ty_tm_betared.
-    change <{|*|}> with (subst_Ki (fun n => match n with
-                            0 => t2 | Datatypes.S n' => TmVar n' end) KiStar).
-    apply pop_subst_kinding with (T':=T); assumption.
+    subst S'. eapply pop_subst_kinding; eassumption.
   - assumption.
   - apply K_Unit.
 Qed.
 
-(* confluence for terms (unaffected by the type-level redesign) *)
-Lemma tmsubst_tmeval_lemma :
-  forall t t',
-  t ==>tm t' ->
-  forall sigma sigma' : nat -> Tm,
+(* Confluence *)
+Lemma up_tmeval : forall sigma sigma',
   (forall n, (sigma n) ==>tm (sigma' n)) ->
-  subst_Tm sigma t ==>tm subst_Tm sigma' t'.
+  forall n, (up_Tm_Tm sigma n) ==>tm (up_Tm_Tm sigma' n).
 Proof.
-  intros t t' H. induction H; intros; asolve.
+  intros. destruct n.
   - constructor.
-  - constructor. apply IHtm_eval_step. intros. destruct n.
-    + constructor.
-    + apply ren_tmeval. apply H0.
-  - constructor; [apply IHtm_eval_step1 | apply IHtm_eval_step2]; assumption.
-  - eapply TMST_Red with (t1' := subst_Tm (up_Tm_Tm sigma') t1').
-    + apply IHtm_eval_step1. intros n. destruct n.
-      * constructor.
-      * apply ren_tmeval. apply H2.
-    + apply IHtm_eval_step2. apply H2.
-    + subst t'. apply subst_tm_betared.
+  - apply ren_tmeval. apply H.
 Qed.
+
+Lemma subst_tmeval_lemma :
+  (forall t t',
+   t ==>tm t' ->
+   forall sigma sigma' : nat -> Tm,
+   (forall n, (sigma n) ==>tm (sigma' n)) ->
+   subst_Tm sigma t ==>tm subst_Tm sigma' t')
+  /\
+  (forall T T',
+   T ==>ty T' ->
+   forall sigma sigma' : nat -> Tm,
+   (forall n, (sigma n) ==>tm (sigma' n)) ->
+   subst_Ty sigma T ==>ty subst_Ty sigma' T').
+Proof.
+  apply tm_ty_eval_step_mutind; intros; asolve.
+  - constructor.
+  - constructor.
+    + apply H. assumption.
+    + apply H0. apply up_tmeval. assumption.
+  - constructor.
+    + apply H. assumption.
+    + apply H0. assumption.
+  - eapply TMST_Red.
+    + apply H. apply up_tmeval. eassumption.
+    + apply H0. apply H1.
+    + subst t'. unfold tm_tm_betared. asolve.
+      apply ext_Tm. intros [|n]; asolve.
+  - constructor.
+  - constructor.
+  - constructor.
+    + apply H. assumption.
+    + apply H0. apply up_tmeval. assumption.
+  - constructor.
+    + apply H. assumption.
+    + apply H0. apply up_tmeval. assumption.
+  - constructor.
+    + apply H. assumption.
+    + apply H0. assumption.
+  - eapply TST_Red.
+    + apply H. apply up_tmeval. eassumption.
+    + apply H0. apply H1.
+    + subst S. apply subst_ty_tm_betared.
+Qed.
+
+Definition tmsubst_tmeval_lemma := proj1 subst_tmeval_lemma.
+Definition tysubst_tmeval_lemma := proj2 subst_tmeval_lemma.
 
 Lemma tmtmbetared_tmeval_lemma :
   forall t1 t2 t1' t2',
@@ -694,133 +794,11 @@ Lemma tmtmbetared_tmeval_lemma :
     (t2 ==>tm t2') ->
     tm_tm_betared t1 t2 ==>tm tm_tm_betared t1' t2'.
 Proof.
-  intros. unfold tm_tm_betared.
-  apply ren_tmeval. apply tmsubst_tmeval_lemma.
+  intros. apply tmsubst_tmeval_lemma.
   - assumption.
-  - intros. destruct n; unfold sigma_tm_one; asolve.
-    + apply ren_tmeval. assumption.
-    + constructor.
-Qed.
-
-Lemma confluence_single_tm :
-  forall t1 t2 t3,
-    (t1 ==>tm t2) /\ (t1 ==>tm t3) ->
-    exists t4, (t2 ==>tm t4) /\ (t3 ==>tm t4).
-Proof.
-  intros. destruct H as [HT HU].
-  generalize dependent t3. induction HT; intros;
-  try (inversion HU; eexists; split; constructor; fail).
-  - inversion HU; subst.
-    apply IHHT in H2 as [V' [IHT IHU ] ].
-    exists (<{\:T2,V'}>). split; constructor; assumption.
-  - inversion HU.
-    + apply IHHT1 in H1 as [V1 [IH11 IH12] ].
-      apply IHHT2 in H3 as [V2 [IH21 IH22] ].
-      eexists. split; apply TMST_App; eassumption.
-    + subst t1.
-      assert (HT1' : <{\:T,t0}> ==>tm <{\:T,t1'0}>).
-      { constructor. exact H1. }
-      inversion HT1; subst.
-      apply IHHT1 in HT1' as [V1 [IH11 IH12] ].
-      inversion IH11; subst.
-      inversion IH12; subst.
-      apply IHHT2 in H2 as [V2 [IH21 IH22] ].
-      exists (tm_tm_betared t1' V2). split.
-      * eapply TMST_Red; [exact H4 | exact IH21 | reflexivity].
-      * apply tmtmbetared_tmeval_lemma; assumption.
-  - inversion HU.
-    + subst t3. subst t0. subst t4.
-      inversion H2; subst.
-      apply IHHT1 in H5 as [V1 [IH11 IH12] ].
-      apply IHHT2 in H4 as [V2 [IH21 IH22] ].
-      exists (tm_tm_betared V1 V2). split.
-      * apply tmtmbetared_tmeval_lemma; assumption.
-      * eapply TMST_Red; try eassumption. reflexivity.
-    + apply IHHT1 in H3 as [V1 [IH11 IH12] ].
-      apply IHHT2 in H5 as [V2 [IH21 IH22] ].
-      exists (tm_tm_betared V1 V2). split.
-      * subst t'. apply tmtmbetared_tmeval_lemma; assumption.
-      * subst t3. apply tmtmbetared_tmeval_lemma; assumption.
-Qed.
-
-Lemma confluence_multi_single_tm :
-  forall t1 t2 t3,
-  multi tm_eval_step t1 t2 /\ (t1 ==>tm t3) ->
-  exists t4, (t2 ==>tm t4) /\ multi tm_eval_step t3 t4.
-Proof.
-  intros. destruct H as [HT HU].
-  generalize dependent t3. induction HT; intros.
-  - exists t3. split.
+  - intros. destruct n; simpl. 
     + assumption.
     + constructor.
-  - assert (HV': exists V', (T2==>tm V') /\ (t3==>tm V')).
-    + eapply confluence_single_tm; split; eassumption.
-    + destruct HV' as [V' [HV'1 HV'2] ].
-      apply IHHT in HV'1 as [V0 [HV'11 HV'12 ] ].
-      exists V0. split.
-      * assumption.
-      * econstructor; eassumption.
-Qed.
-
-Lemma confluence_multi_tm :
-  forall t1 t2 t3,
-    multi tm_eval_step t1 t2 /\ multi tm_eval_step t1 t3 ->
-    exists t4, multi tm_eval_step t2 t4 /\ multi tm_eval_step t3 t4.
-Proof.
-  intros. destruct H as [HT HU].
-  generalize dependent t3. induction HT; intros.
-  - exists t3. split. + assumption. + constructor.
-  - assert (HV': exists V', ((t3 ==>tm V') /\ multi tm_eval_step T2 V')).
-    + apply confluence_multi_single_tm with T1. split; assumption.
-    + destruct HV' as [V' [HV'1 HV'2] ].
-      apply IHHT in HV'2 as [V0 [HV'11 HV'12 ] ].
-      exists V0. split.
-      * assumption.
-      * econstructor; eassumption.
-Qed.
-
-Lemma tmeq_implies_confluence :
-  forall t1 t2,
-    (t1 ===tm t2) ->
-    exists t3, multi tm_eval_step t1 t3 /\ multi tm_eval_step t2 t3.
-Proof.
-  intros. induction H.
-  - exists T. split; constructor.
-  - destruct IHmulti as [U' [IH2 IH3] ].
-    destruct H.
-    + exists U'. split.
-      * econstructor; eassumption.
-      * assumption.
-    + assert (exists V, (U' ==>tm V) /\ multi tm_eval_step T1 V).
-      * apply confluence_multi_single_tm with T2. split; assumption.
-      * destruct H1 as [V [HU HT3] ]. exists V. split; try assumption.
-        eapply multi_append. split; eassumption.
-Qed.
-
-Lemma tysubst_tmeval_lemma :
-  forall T T',
-  T ==>ty T' ->
-  forall sigma sigma' : nat -> Tm,
-  (forall n, (sigma n) ==>tm (sigma' n)) ->
-  subst_Ty sigma T ==>ty subst_Ty sigma' T'.
-Proof.
-  intros T T' H. induction H; intros; asolve.
-  - constructor.
-  - constructor.
-  - constructor.
-    + apply IHty_eval_step1. assumption.
-    + apply IHty_eval_step2. intros n. destruct n.
-      * constructor.
-      * apply ren_tmeval. apply H1.
-  - constructor.
-    + apply IHty_eval_step. assumption.
-    + apply tmsubst_tmeval_lemma; assumption.
-  - eapply TST_Red with (S2:=subst_Ty (up_Tm_Tm sigma') S2).
-    + eapply IHty_eval_step. intros n. destruct n.
-      * constructor.
-      * apply ren_tmeval. apply H2.
-    + apply tmsubst_tmeval_lemma; eassumption.
-    + subst S. apply subst_ty_tm_betared.
 Qed.
 
 Lemma tytmbetared_tyeval_lemma :
@@ -829,84 +807,119 @@ Lemma tytmbetared_tyeval_lemma :
     (t1 ==>tm t2) ->
     ty_tm_betared T1 t1 ==>ty ty_tm_betared T2 t2.
 Proof.
-  intros. unfold ty_tm_betared.
-  apply ren_tyeval. apply tysubst_tmeval_lemma.
+  intros. apply tysubst_tmeval_lemma.
   - assumption.
-  - intros. destruct n; unfold sigma_tm_one; asolve.
-    + apply ren_tmeval. assumption.
+  - intros. destruct n; simpl. 
+    + assumption.
     + constructor.
 Qed.
 
-Lemma confluence_single_ty :
-  forall T1 T2 T3,
-    (T1 ==>ty T2) /\ (T1 ==>ty T3) ->
-    exists T4, (T2 ==>ty T4) /\ (T3 ==>ty T4).
+Lemma confluence_single :
+  (forall t1 t2,
+   t1 ==>tm t2 ->
+   forall t3, t1 ==>tm t3 ->
+   exists t4, (t2 ==>tm t4) /\ (t3 ==>tm t4))
+  /\
+  (forall T1 T2,
+   T1 ==>ty T2 ->
+   forall T3, T1 ==>ty T3 ->
+   exists T4, (T2 ==>ty T4) /\ (T3 ==>ty T4)).
 Proof.
-  intros. destruct H as [HT HU].
-  generalize dependent T3. induction HT; intros;
-  try (inversion HU; eexists; split; constructor; fail).
-  - inversion HU; subst.
-    apply IHHT1 in H1 as [VT [IHT1 IHT2] ].
-    apply IHHT2 in H3 as [VS [IHS1 IHS2] ].
-    exists (<{{\:VT,VS}}>). split; constructor; assumption.
-  - inversion HU.
-    + apply IHHT in H2 as [VT [IHT1 IHT2] ].
-      destruct (confluence_single_tm t t' t'0 (conj H H4)) as [Vt [IHt1 IHt2] ].
-      exists (<{{VT Vt}}>). split; apply TST_App; assumption.
-    + subst T1.
-      assert (HT1' : <{{\:T,S0}}> ==>ty <{{\:T,S2}}>).
+  apply tm_ty_eval_step_mutind.
+  - intros. inversion H.
+    exists <{x}>. split; constructor.
+  - intros. inversion H.
+    exists <{unit}>. split; constructor.
+  - intros T1 T2 t1 t1' HT IHT Ht IHt t3 HU.
+    inversion HU; subst.
+    apply IHT in H1 as [VT [IHT1 IHT2] ].
+    apply IHt in H3 as [Vt [IHt1 IHt2] ].
+    exists <{\:VT, Vt}>. split; constructor; assumption.
+  - intros t1 t1' t2 t2' Ht1 IHt1 Ht2 IHt2 t3 HU.
+    inversion HU; subst.
+    + apply IHt1 in H1 as [V1 [IH11 IH12] ].
+      apply IHt2 in H3 as [V2 [IH21 IH22] ].
+      exists <{V1 V2}>. split; constructor; assumption.
+    + inversion Ht1. subst.
+      assert (HT1' : <{\:T, t0}> ==>tm <{\:T, t1'0}>).
       { constructor.
         - apply tyeval_refl.
-        - exact H2. }
+        - assumption. }
+      apply IHt1 in HT1' as [V1 [IH11 IH12] ].
+      apply IHt2 in H2 as [V2 [IH21 IH22] ].
+      inversion IH11. subst V1. inversion IH12. subst.
+      exists (tm_tm_betared t1' V2). split.
+      * eapply TMST_Red; try reflexivity; assumption.
+      * apply tmtmbetared_tmeval_lemma; assumption.
+  - intros T t1 t1' t2 t2' t' Ht1 IHt1 Ht2 IHt2 Heq t3 HU.
+    subst t'. inversion HU; subst.
+    + inversion H1; subst.
+      apply IHt1 in H5 as [V1 [IH11 IH12] ].
+      apply IHt2 in H3 as [V2 [IH21 IH22] ].
+      exists (tm_tm_betared V1 V2). split.
+      * apply tmtmbetared_tmeval_lemma; assumption.
+      * eapply TMST_Red; try reflexivity; assumption.
+    + apply IHt1 in H2 as [V1 [IH11 IH12] ].
+      apply IHt2 in H4 as [V2 [IH21 IH22] ].
+      exists (tm_tm_betared V1 V2). split;
+      apply tmtmbetared_tmeval_lemma; assumption.   
+  - intros. inversion H.
+    exists <{{X}}>. split; constructor.
+  - intros. inversion H.
+    exists <{{Unit}}>. split; constructor.
+  - intros T1 S1 T2 S2 HT IHT HS IHS T3 HU.
+    inversion HU; subst.
+    apply IHT in H1 as [VT [IHT1 IHT2] ].
+    apply IHS in H3 as [VS [IHS1 IHS2] ].
+    exists <{{||:VT, VS}}>. split; constructor; assumption.
+  - intros T1 S1 T2 S2 HT IHT HS IHS T3 HU.
+    inversion HU; subst.
+    apply IHT in H1 as [VT [IHT1 IHT2] ].
+    apply IHS in H3 as [VS [IHS1 IHS2] ].
+    exists <{{\:VT, VS}}>. split; constructor; assumption.
+  - intros T1 S1 t t' HT IHT Ht IHt T3 HU.
+    inversion HU; subst.
+    + apply IHT in H1 as [VT [IHT1 IHT2] ].
+      apply IHt in H3 as [Vt [IHt1 IHt2] ].
+      exists <{{VT Vt}}>. split; constructor; assumption.
+    + assert (HT1' : <{{\:T, S0}}> ==>ty <{{\:T, S2}}>).
+      { constructor.
+        - apply tyeval_refl.
+        - assumption. }
+      apply IHT in HT1' as [V1 [IH11 IH12] ].
       inversion HT; subst.
-      apply IHHT in HT1' as [V1 [IH11 IH12] ].
       inversion IH11; subst.
       inversion IH12; subst.
-      destruct (confluence_single_tm t t' t'0 (conj H H3)) as [Vt [IHt1 IHt2] ].
+      apply IHt in H2 as [Vt [IHt1 IHt2] ].
       exists (ty_tm_betared S3 Vt). split.
-      * eapply TST_Red; [exact H6 | exact IHt1 | reflexivity].
-      * apply tytmbetared_tyeval_lemma; [exact H11 | exact IHt2].
-  - inversion HU.
-    + inversion H3; subst.
-      apply IHHT in H10 as [V1 [IH11 IH12] ].
-      destruct (confluence_single_tm t t' t'0 (conj H H5)) as [Vt [IHt1 IHt2] ].
+      * eapply TST_Red; [eassumption | eassumption | reflexivity].
+      * apply tytmbetared_tyeval_lemma; assumption.
+  - intros T S1 S2 t t' S HS IHS Ht IHt Heq T3 HU.
+    subst S. inversion HU; subst.
+    + inversion H1; subst.
+      apply IHS in H5 as [V1 [IH11 IH12] ].
+      apply IHt in H3 as [Vt [IHt1 IHt2] ].
       exists (ty_tm_betared V1 Vt). split.
       * apply tytmbetared_tyeval_lemma; assumption.
-      * eapply TST_Red; [exact IH12 | exact IHt2 | reflexivity].
-    + apply IHHT in H4 as [V1 [IH11 IH12] ].
-      destruct (confluence_single_tm t t' t'0 (conj H H6)) as [Vt [IHt1 IHt2] ].
-      exists (ty_tm_betared V1 Vt). split.
-      * subst S. apply tytmbetared_tyeval_lemma; assumption.
-      * subst T3. apply tytmbetared_tyeval_lemma; assumption.
+      * eapply TST_Red; [eassumption | eassumption | reflexivity].
+    + apply IHS in H2 as [V1 [IH11 IH12] ].
+      apply IHt in H4 as [Vt [IHt1 IHt2] ].
+      exists (ty_tm_betared V1 Vt). split;
+      apply tytmbetared_tyeval_lemma; assumption.
 Qed.
 
 Lemma confluence_multi_single_ty :
   forall T1 T2 T3,
-  multi ty_eval_step T1 T2 /\ (T1 ==>ty T3) ->
-  exists T4, (T2 ==>ty T4) /\ multi ty_eval_step T3 T4.
+  (T1 ==>*ty T2) /\ (T1 ==>ty T3) ->
+  exists T4, (T2 ==>ty T4) /\ (T3 ==>*ty T4).
 Proof.
   intros. destruct H as [HT HU].
-  generalize dependent T3. induction HT; intros Tf HU.
+  generalize dependent T3. induction HT as [T1 | T1 T2 T3 H HT IHHT]; intros Tf HU.
   - exists Tf. split.
     + assumption.
     + constructor.
-  - destruct (confluence_single_ty T1 T2 Tf (conj H HU)) as [V' [HV'1 HV'2] ].
+  - destruct (proj2 confluence_single T1 T2 H Tf HU) as [V' [HV'1 HV'2] ].
     apply IHHT in HV'1 as [V0 [HV'11 HV'12 ] ].
-    exists V0. split.
-    + assumption.
-    + econstructor; eassumption.
-Qed.
-
-Lemma confluence_multi_ty :
-  forall T1 T2 T3,
-    multi ty_eval_step T1 T2 /\ multi ty_eval_step T1 T3 ->
-    exists T4, multi ty_eval_step T2 T4 /\ multi ty_eval_step T3 T4.
-Proof.
-  intros. destruct H as [HT HU].
-  generalize dependent T3. induction HT; intros Tf HU.
-  - exists Tf. split. + assumption. + constructor.
-  - destruct (confluence_multi_single_ty T1 Tf T2 (conj HU H)) as [V' [HV'1 HV'2] ].
-    apply IHHT in HV'2 as [V0 [HV'21 HV'22] ].
     exists V0. split.
     + assumption.
     + econstructor; eassumption.
@@ -915,43 +928,44 @@ Qed.
 Lemma tyeq_implies_confluence :
   forall T1 T2,
     (T1 ===ty T2) ->
-    exists T3, multi ty_eval_step T1 T3 /\ multi ty_eval_step T2 T3.
+    exists T3, (T1 ==>*ty T3) /\ (T2 ==>*ty T3).
 Proof.
-  intros. induction H.
+  intros. induction H as [T | T1 T2 T3 H H0 IH].
   - exists T. split; constructor.
-  - destruct IHmulti as [U' [IH2 IH3] ].
+  - destruct IH as [U' [IH2 IH3] ].
     destruct H.
     + exists U'. split.
       * econstructor; eassumption.
       * assumption.
-    + assert (exists V, (U' ==>ty V) /\ multi ty_eval_step T1 V).
-      * apply confluence_multi_single_ty with T2. split; assumption.
+    + assert (exists V, (U' ==>ty V) /\ (T1 ==>*ty V)).
+      * eapply confluence_multi_single_ty. split; [apply IH2 | assumption].
       * destruct H1 as [V [HU HT3] ]. exists V. split; try assumption.
         eapply tyeval_append. split; eassumption.
 Qed.
 
-(* normal form lemma for TyPi inversion *)
+(* Inversion *)
 Lemma tyeval_preserves_form_pi :
   forall T1 S1 T,
-  multi ty_eval_step <{{\:T1,S1}}> T ->
+  <{{||:T1,S1}}> ==>*ty T ->
   exists T2 S2,
-  T = <{{\:T2,S2}}> /\ multi ty_eval_step T1 T2 /\ multi ty_eval_step S1 S2.
+  T = <{{||:T2,S2}}> /\ (T1 ==>*ty T2) /\ (S1 ==>*ty S2).
 Proof.
-  intros. remember <{{\:T1,S1}}> as T0.
-  generalize dependent HeqT0. generalize dependent S1. generalize dependent T1.
+  intros. remember <{{||:T1,S1}}> as S.
+  generalize dependent HeqS. generalize dependent S1. generalize dependent T1.
   induction H; intros.
-  - exists T1, S1; repeat split; try assumption; apply multi_refl.
-  - rewrite HeqT0 in H. inversion H; subst.
-    edestruct IHmulti as [Ta [Sa [HT3 [HTa HSa] ] ] ].
+  - exists T1, S1; repeat split; try assumption; apply rt1n_refl.
+  - rewrite HeqS in H. inversion H; subst.
+    edestruct IHclos_refl_trans_1n as [Ta [Sa [HT3 [HTa HSa] ] ] ].
     + reflexivity.
-    + exists Ta, Sa. repeat split; try assumption.
-      * eapply multi_step; eassumption.
-      * eapply multi_step; eassumption.
+    + exists Ta, Sa. repeat split.
+      * assumption.
+      * econstructor; eassumption.
+      * econstructor; eassumption.
 Qed.
 
 Lemma invert_tyeq_pi :
   forall T1 S1 T2 S2,
-  <{{\:T1,S1}}> ===ty <{{\:T2,S2}}> ->
+  <{{||:T1,S1}}> ===ty <{{||:T2,S2}}> ->
   (T1 ===ty T2) /\ (S1 ===ty S2).
 Proof.
   intros. apply tyeq_implies_confluence in H as [U [H1 H2] ].
@@ -959,81 +973,45 @@ Proof.
   apply tyeval_preserves_form_pi in H2 as [VT [VS [HV [H21 H22] ] ] ].
   subst U. inversion HV. subst VT VS. clear HV. split;
   eapply tyeq_trans; split; [ | apply tyeq_sym | | apply tyeq_sym ];
-  apply multi_step_implies_tyeq; eassumption.
+  apply clos_rst_rst1n, clos_rt_clos_rst, clos_rt1n_rt; eassumption.
 Qed.
 
-(* replacing one context entry with a convertible type *)
-Lemma context_conv_cons_kinding : forall Delta Gamma T T0 T0' K,
-  wf_Delta Delta ->
-  <[[ Delta | Gamma |-- T0 \in * ]]> ->
-  T0 ===ty T0' ->
-  <[[ Delta | (ren_Ty Datatypes.S T0) :: map (ren_Ty Datatypes.S) Gamma |-- T \in K ]]> ->
-  <[[ Delta | (ren_Ty Datatypes.S T0') :: map (ren_Ty Datatypes.S) Gamma |-- T \in K ]]>.
+Lemma context_conv_cons_kinding : forall Gamma T S S' K,
+  <[[ Gamma |-- S \in * ]]> ->
+  S ===ty S' ->
+  <[[ Gamma ,: S |-- T \in K ]]> ->
+  <[[ Gamma ,: S' |-- T \in K ]]>.
 Proof.
-  intros Delta Gamma T T0 T0' K HWD HT0 Heq HT.
-  assert (Hgoal : <[[ Delta | (ren_Ty Datatypes.S T0') :: map (ren_Ty Datatypes.S) Gamma |-- {subst_Ty (fun n => TmVar n) T}
-                      \in {subst_Ki (fun n => TmVar n) K} ]]>).
-  { eapply subst_kinding.
-    - eassumption.
-    - assumption.
-    - intros x S0 Hx. rewrite instId'_Ty.
-      destruct x as [|x']; simpl in Hx.
-      + inversion Hx; subst.
-        eapply T_Conv.
-        * apply T_Var. reflexivity.
-        * apply ren_tyeq. apply tyeq_sym. assumption.
-        * eapply ren_kinding with (K := KiStar).
-          -- eassumption.
-          -- assumption.
-          -- intros y S1 Hy. simpl. rewrite nth_error_map. rewrite Hy. reflexivity.
-      + rewrite nth_error_map in Hx.
-        destruct (nth_error Gamma x') as [S1|] eqn:EqG; try discriminate.
-        simpl in Hx. inversion Hx; subst.
-        apply T_Var. simpl. rewrite nth_error_map. rewrite EqG. reflexivity. }
-  rewrite instId'_Ty in Hgoal. rewrite instId'_Ki in Hgoal. assumption.
-Qed.
-
-Lemma context_conv_cons_has_type : forall Delta Gamma t T T0 T0',
-  wf_Delta Delta ->
-  <[[ Delta | Gamma |-- T0 \in * ]]> ->
-  T0 ===ty T0' ->
-  <[ Delta | (ren_Ty Datatypes.S T0) :: map (ren_Ty Datatypes.S) Gamma |-- t \in T ]> ->
-  <[ Delta | (ren_Ty Datatypes.S T0') :: map (ren_Ty Datatypes.S) Gamma |-- t \in T ]>.
-Proof.
-  intros Delta Gamma t T T0 T0' HWD HT0 Heq Ht.
-  assert (Hgoal : <[ Delta | (ren_Ty Datatypes.S T0') :: map (ren_Ty Datatypes.S) Gamma |-- {subst_Tm (fun n => TmVar n) t}
-                      \in {subst_Ty (fun n => TmVar n) T} ]>).
-  { eapply subst_has_type.
-    - eassumption.
-    - assumption.
-    - intros x S0 Hx. rewrite instId'_Ty.
-      destruct x as [|x']; simpl in Hx.
-      + inversion Hx; subst.
-        eapply T_Conv.
-        * apply T_Var. reflexivity.
-        * apply ren_tyeq. apply tyeq_sym. assumption.
-        * eapply ren_kinding with (K := KiStar).
-          -- eassumption.
-          -- assumption.
-          -- intros y S1 Hy. simpl. rewrite nth_error_map. rewrite Hy. reflexivity.
-      + rewrite nth_error_map in Hx.
-        destruct (nth_error Gamma x') as [S1|] eqn:EqG; try discriminate.
-        simpl in Hx. inversion Hx; subst.
-        apply T_Var. simpl. rewrite nth_error_map. rewrite EqG. reflexivity. }
-  rewrite instId'_Tm in Hgoal. rewrite instId'_Ty in Hgoal. assumption.
+  intros.
+  replace T with (subst_Ty (fun n => TmVar n) T);
+  try (rewrite <- instId'_Ty; reflexivity).
+  replace K with (subst_Ki (fun n => TmVar n) K);
+  try (rewrite <- instId'_Ki; reflexivity).
+  eapply subst_kinding.
+  - eassumption.
+  - intros x S0 Hx. rewrite instId'_Ty.
+    destruct x as [|x'].
+    + inversion Hx; subst.
+      eapply T_Conv.
+      * apply T_Var. reflexivity.
+      * apply ren_tyeq. apply tyeq_sym. assumption.
+      * change <{| * |}> with (ren_Ki Datatypes.S KiStar).
+        apply append_tm_decl_kinding. assumption.
+    + apply T_Var. simpl in *. rewrite tm_lookup_tmshift in *. assumption.
+  - intros X J HX. rewrite instId'_Ki.
+    simpl in *. rewrite ty_lookup_tmshift in *. assumption.
 Qed.
 
 Lemma invert_typing_abs :
-  forall Delta Gamma S1 t1 T,
-  wf_Delta Delta ->
-  <[ Delta | Gamma |-- \:S1, t1 \in T ]> ->
+  forall Gamma S1 t1 T,
+  <[ Gamma |-- \:S1, t1 \in T ]> ->
   forall T2 S2,
-  T ===ty <{{\:T2,S2}}> ->
-  <[[ Delta | Gamma |-- \:T2,S2 \in * ]]> ->
-  (S1 ===ty T2) /\ <[[ Delta | Gamma |-- S1 \in * ]]> /\
-  <[ Delta | (ren_Ty Datatypes.S S1) :: map (ren_Ty Datatypes.S) Gamma |-- t1 \in S2 ]>.
+  T ===ty <{{||:T2,S2}}> ->
+  <[[ Gamma |-- ||:T2,S2 \in * ]]> ->
+  (S1 ===ty T2) /\ <[[ Gamma |-- S1 \in * ]]> /\
+  <[ Gamma ,: S1 |-- t1 \in S2 ]>.
 Proof.
-  intros Delta Gamma S1 t1 T HWD H.
+  intros Gamma S1 t1 T H.
   remember <{\:S1,t1}> as t.
   generalize dependent Heqt.
   induction H; try discriminate; intros Heqt T2 S2 Heq Hall.
@@ -1044,20 +1022,19 @@ Proof.
     + assumption.
     + assumption.
     + eapply T_Conv.
-      * exact H1.
+      * eassumption.
       * assumption.
       * eapply context_conv_cons_kinding.
-        -- assumption.
-        -- eassumption.
-        -- apply tyeq_sym. assumption.
-        -- eassumption.
-  - apply IHhas_type with (T2:=T2) (S2:=S2).
-    + assumption.
+        { eassumption. }
+        { apply tyeq_sym. assumption. }
+        { eassumption. }
+  - apply IHhas_type.
     + assumption.
     + eapply tyeq_trans; split; eassumption.
     + assumption.
 Qed.
 
+(* Preservation *)
 Lemma step_implies_tmeval : forall t t', t --> t' -> t ==>tm t'.
 Proof.
   intros t t' H. induction H.
@@ -1066,55 +1043,46 @@ Proof.
   - constructor; [apply tmeval_refl | assumption].
 Qed.
 
-(* preservation *)
 Theorem preservation :
-  forall Delta Gamma t T,
-  <[ Delta | Gamma |-- t \in T ]> ->
-  wf_Delta Delta ->
-  wf Delta Gamma ->
+  forall Gamma t T,
+  <[ Gamma |-- t \in T ]> ->
+  wf_ctx Gamma ->
   forall t',
   t --> t' ->
-  <[ Delta | Gamma |-- t' \in T ]>.
+  <[ Gamma |-- t' \in T ]>.
 Proof.
-  intros Delta Gamma t T H HWD HW. induction H; intros t' Hstep.
+  intros Gamma t T H HW. induction H; intros t' Hstep.
   - inversion Hstep.
   - inversion Hstep.
   - inversion Hstep; subst.
-    + pose proof (regularity _ _ _ _ H HWD HW) as Hall.
-      apply invert_typing_abs with (T2:=T) (S2:=S) in H as [HeqT0T [HT0k Ht] ].
-      * rewrite pop_subst_tm_tm_betared. rewrite pop_subst_ty_tm_betared.
-        apply pop_subst_has_type with (T':=T0).
-        -- assumption.
-        -- exact Ht.
-        -- eapply T_Conv.
-           ++ exact H0.
-           ++ apply tyeq_sym. exact HeqT0T.
-           ++ exact HT0k.
+    + pose proof (regularity _ _ _ H HW) as Hall.
+      eapply invert_typing_abs in H as [HeqT0T [HT0k Ht] ].
+      * eapply pop_subst_has_type.
+        { eassumption. }
+        { eapply T_Conv.
+          - eassumption.
+          - apply tyeq_sym. eassumption.
+          - assumption. }
+      * apply rst1n_refl.
       * assumption.
-      * apply multi_refl.
-      * assumption.
-    + apply T_App with (T:=T) (S:=S).
+    + eapply T_App.
       * apply IHhas_type1; assumption.
       * assumption.
       * reflexivity.
     + eapply T_Conv.
-      * apply T_App with (T:=T) (S:=S).
-        -- assumption.
-        -- apply IHhas_type2; assumption.
-        -- reflexivity.
-      * apply tyeq_sym. eapply multi_step.
-        -- left. apply tytmbetared_tyeval_lemma.
-           ++ apply tyeval_refl.
-           ++ apply step_implies_tmeval. exact H6.
-        -- apply multi_refl.
-      * rewrite pop_subst_ty_tm_betared.
-        change <{|*|}> with (subst_Ki (fun n => match n with
-                                0 => t2 | Datatypes.S n' => TmVar n' end) KiStar).
-        apply pop_subst_kinding with (T':=T).
-        -- assumption.
-        -- pose proof (regularity _ _ _ _ H HWD HW) as HallK.
-           apply kinding_pi_form in HallK as [HKT HKS]. exact HKS.
-        -- assumption.
+      * eapply T_App.
+        { eassumption. }
+        { apply IHhas_type2; assumption. }
+        { reflexivity. }
+      * apply tyeq_sym. eapply rst1n_trans.
+        { left. apply tytmbetared_tyeval_lemma.
+          - apply tyeval_refl.
+          - apply step_implies_tmeval. eassumption. }
+        { apply rst1n_refl. }
+      * eapply pop_subst_kinding.
+        { pose proof (regularity _ _ _ H HW) as HallK.
+          apply kinding_pi_form in HallK as [HKT HKS]. eassumption. }
+        { assumption. }
   - eapply T_Conv.
     + apply IHhas_type; assumption.
     + assumption.
@@ -1122,78 +1090,53 @@ Proof.
   - inversion Hstep.
 Qed.
 
-(* canonical forms (standard-form lemmas progress needs) *)
+(* Progress *)
 Lemma tyeval_preserves_form_unit :
   forall T,
-  multi ty_eval_step <{{Unit}}> T ->
+  <{{Unit}}> ==>*ty T ->
   T = <{{Unit}}>.
 Proof.
-  intros. remember <{{Unit}}> as T0.
+  intros. remember <{{Unit}}> as S.
   induction H; subst.
   - reflexivity.
-  - inversion H; subst. apply IHmulti. reflexivity.
-Qed.
-
-Lemma tyeq_pi_unit_absurd :
-  forall T S,
-  <{{\:T,S}}> ===ty <{{Unit}}> ->
-  False.
-Proof.
-  intros. apply tyeq_implies_confluence in H as [U [H1 H2] ].
-  apply tyeval_preserves_form_pi in H1 as [T2 [S2 [HU [_ _] ] ] ].
-  apply tyeval_preserves_form_unit in H2.
-  rewrite H2 in HU. discriminate HU.
-Qed.
-
-Lemma typing_abs_form :
-  forall Delta Gamma S1 t1 T,
-  <[ Delta | Gamma |-- \:S1, t1 \in T ]> ->
-  exists S2, T ===ty <{{\:S1,S2}}>.
-Proof.
-  intros Delta Gamma S1 t1 T H.
-  remember <{\:S1,t1}> as t.
-  generalize dependent Heqt.
-  induction H; try discriminate; intros.
-  - inversion Heqt. subst. exists S. apply multi_refl.
-  - apply IHhas_type in Heqt as [S3 HT].
-    exists S3. eapply tyeq_trans. split.
-    + apply tyeq_sym. eassumption.
-    + assumption.
+  - inversion H; subst. apply IHclos_refl_trans_1n. reflexivity.
 Qed.
 
 Lemma typing_unit_form :
-  forall Delta Gamma T,
-  <[ Delta | Gamma |-- unit \in T ]> ->
+  forall Gamma T,
+  <[ Gamma |-- unit \in T ]> ->
   T ===ty <{{Unit}}>.
 Proof.
-  intros Delta Gamma T H.
+  intros Gamma T H.
   remember <{unit}> as t.
   generalize dependent Heqt.
   induction H; try discriminate; intros.
   - eapply tyeq_trans. split.
     + apply tyeq_sym. eassumption.
     + apply IHhas_type. assumption.
-  - apply multi_refl.
+  - apply rst1n_refl.
 Qed.
 
-(* progress *)
 Theorem progress :
-  forall Delta t T,
-  <[ Delta | nil |-- t \in T ]> ->
+  forall Gamma t T,
+  (forall x, tm_lookup Gamma x = None) ->
+  <[ Gamma |-- t \in T ]> ->
   value t \/ exists t', t --> t'.
 Proof.
-  intros Delta t T H.
-  remember (@nil Ty) as Gamma.
-  generalize dependent HeqGamma.
+  intros Gamma t T HG H.
+  generalize dependent HG.
   induction H; intros.
-  - subst Gamma. destruct x; discriminate H.
+  - rewrite HG in H. discriminate H.
   - left. apply v_abs.
-  - right. destruct (IHhas_type1 HeqGamma) as [Hv1 | [t1' Hs1] ].
-    + destruct (IHhas_type2 HeqGamma) as [Hv2 | [t2' Hs2] ].
+  - right. destruct (IHhas_type1 HG) as [Hv1 | [t1' Hs1] ].
+    + destruct (IHhas_type2 HG) as [Hv2 | [t2' Hs2] ].
       * destruct Hv1.
-        -- eexists. apply ST_AppAbs. assumption.
-        -- apply typing_unit_form in H.
-           apply tyeq_pi_unit_absurd in H. destruct H.
+        { eexists. apply ST_AppAbs. assumption. }
+        { apply typing_unit_form in H.
+          apply tyeq_implies_confluence in H as [U0 [HU1 HU2] ].
+          apply tyeval_preserves_form_pi in HU1 as [T3 [S3 [HU0 _] ] ].
+          apply tyeval_preserves_form_unit in HU2.
+          rewrite HU2 in HU0. discriminate HU0. }
       * eexists. apply ST_App2; eassumption.
     + eexists. apply ST_App1. eassumption.
   - apply IHhas_type. assumption.
