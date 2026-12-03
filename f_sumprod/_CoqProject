@@ -1,4 +1,6 @@
 -R . FSumProd
+-R ../common Common
+../common/ListLemmas.v
 ./core.v
 ./unscoped.v
 ./Syntax.v

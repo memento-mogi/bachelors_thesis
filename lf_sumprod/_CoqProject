@@ -1,0 +1,8 @@
+-R . LFSumProd
+-R ../common Common
+../common/ListLemmas.v
+./core.v
+./unscoped.v
+./syntax.v
+./Definitions.v
+./Properties.v
