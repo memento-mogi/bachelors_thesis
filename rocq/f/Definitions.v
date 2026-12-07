@@ -100,5 +100,5 @@ Inductive has_type (Gamma : context) : tm -> ty -> Prop :=
 where "<[ Gamma |-- t \in T ]>" := (has_type Gamma t T) : plc_scope.
 
 Ltac aunfold := unfold core.funcomp, unscoped.scons, unscoped.shift, unscoped.id.
-Ltac asolve := simpl; asimpl; aunfold; simpl; try auto.
+Ltac asolve := simpl; asimpl; aunfold; asimpl; simpl; try auto.
 Ltac dauto := try (intros _x; destruct _x; auto).
