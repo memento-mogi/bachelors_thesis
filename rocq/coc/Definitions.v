@@ -49,6 +49,12 @@ Notation "'unit'" := TmUnit (in custom coc_tm at level 0) : coc_scope.
 Coercion TyVar : nat >-> Ty.
 Coercion TmVar : nat >-> Tm.
 
+Scheme Ki_mut := Induction for Ki Sort Prop
+with Ty_mut := Induction for Ty Sort Prop
+with Tm_mut := Induction for Tm Sort Prop.
+
+Combined Scheme Ki_Ty_Tm_mutind from Ki_mut, Ty_mut, Tm_mut.
+
 Reserved Notation "t '-->' t'" (at level 40).
 
 Inductive value : Tm -> Prop :=
@@ -189,12 +195,12 @@ with ki_eval_step_mut := Induction for ki_eval_step Sort Prop.
 
 Combined Scheme tm_ty_ki_eval_step_mutind from tm_eval_step_mut, ty_eval_step_mut, ki_eval_step_mut.
 
-(* multi-step evaluation: the reflexive-transitive closure of one-step evaluation *)
+(* multi-step evaluation *)
 Notation "t1 ==>*tm t2" := (clos_refl_trans_1n Tm tm_eval_step t1 t2) (at level 97) : coc_scope.
 Notation "T1 ==>*ty T2" := (clos_refl_trans_1n Ty ty_eval_step T1 T2) (at level 97) : coc_scope.
 Notation "K1 ==>*ki K2" := (clos_refl_trans_1n Ki ki_eval_step K1 K2) (at level 97) : coc_scope.
 
-(* conversion: the equivalence closure of one-step evaluation *)
+(* conversion *)
 Definition tm_eq t1 t2 := clos_refl_sym_trans_1n Tm tm_eval_step t1 t2.
 Definition ty_eq T1 T2 := clos_refl_sym_trans_1n Ty ty_eval_step T1 T2.
 Definition ki_eq K1 K2 := clos_refl_sym_trans_1n Ki ki_eval_step K1 K2.
@@ -227,7 +233,7 @@ Definition tyshift_decl (d : decl) : decl :=
   | DTm T => DTm (ren_Ty Datatypes.S id T)
   end.
 
-(* looking up a term variable: count the term declarations only *)
+(* looking up a term variable *)
 Fixpoint tm_lookup (G : context) (x : nat) : option Ty :=
   match G with
   | nil => None
@@ -239,7 +245,7 @@ Fixpoint tm_lookup (G : context) (x : nat) : option Ty :=
   | DTy _ :: G' => tm_lookup G' x
   end.
 
-(* looking up a type variable: count the type declarations only *)
+(* looking up a type variable *)
 Fixpoint ty_lookup (G : context) (X : nat) : option Ki :=
   match G with
   | nil => None
@@ -251,11 +257,9 @@ Fixpoint ty_lookup (G : context) (X : nat) : option Ki :=
   | DTm _ :: G' => ty_lookup G' X
   end.
 
-(* extending a context with a term declaration *)
 Definition push_tm (T : Ty) (G : context) : context :=
   DTm (ren_Ty id Datatypes.S T) :: map tmshift_decl G.
 
-(* extending a context with a type declaration *)
 Definition push_ty (K : Ki) (G : context) : context :=
   DTy (ren_Ki Datatypes.S id K) :: map tyshift_decl G.
 
@@ -264,7 +268,6 @@ Notation "G ',:' T" := (push_tm T G)
 Notation "G ',::' K" := (push_ty K G)
   (at level 50, left associativity, K custom coc_ki at level 99, format "G  ,::  K") : coc_scope.
 
-(* the head form of a type and of the values that inhabit it, for canonical forms *)
 Inductive ty_form : Type :=
   | FPi
   | FAll
@@ -286,10 +289,26 @@ Definition ty_form_of_term (t : Tm) : option ty_form :=
   | _ => None
   end.
 
+Reserved Notation "<[| Gamma '|--' K |]>" (at level 0, Gamma at level 99, K custom coc_ki).
 Reserved Notation "<[[ Gamma '|--' T '\in' K ]]>" (at level 0, Gamma at level 99, T custom coc_ty, K custom coc_ki).
 Reserved Notation "<[ Gamma '|--' t '\in' T ]>" (at level 0, Gamma at level 99, t custom coc_tm, T custom coc_ty).
 
-Inductive has_kind : context -> Ty -> Ki -> Prop :=
+(* well-formed kinds *)
+Inductive wf_kind : context -> Ki -> Prop :=
+  | WfK_Star : forall Gamma,
+      <[| Gamma |-- * |]>
+  | WfK_Pi : forall Gamma GammaS T K,
+      <[[ Gamma |-- T \in * ]]> ->
+      GammaS = Gamma ,: T ->
+      <[| GammaS |-- K |]> ->
+      <[| Gamma |-- Pi T, K |]>
+  | WfK_TPi : forall Gamma GammaS K K',
+      <[| Gamma |-- K |]> ->
+      GammaS = Gamma ,:: K ->
+      <[| GammaS |-- K' |]> ->
+      <[| Gamma |-- Pi :: K, K' |]>
+
+with has_kind : context -> Ty -> Ki -> Prop :=
   | K_Var : forall Gamma X K,
       ty_lookup Gamma X = Some K ->
       <[[ Gamma |-- X \in K ]]>
@@ -302,31 +321,31 @@ Inductive has_kind : context -> Ty -> Ki -> Prop :=
       <[[ Gamma |-- T \in * ]]> ->
       GammaS = Gamma ,: T ->
       <[[ GammaS |-- S \in K ]]> ->
-      <[[ Gamma |-- \:T, S \in {KiPi T K} ]]>
+      <[[ Gamma |-- \:T, S \in Pi T, K ]]>
   | K_App : forall Gamma S T t K K',
-      <[[ Gamma |-- S \in {KiPi T K} ]]> ->
+      <[[ Gamma |-- S \in Pi T, K ]]> ->
       <[ Gamma |-- t \in T ]> ->
       K' = ki_tm_betared K t ->
       <[[ Gamma |-- S t \in K' ]]>
   | K_All : forall Gamma GammaS K T,
-      wf_kind Gamma K ->
+      <[| Gamma |-- K |]> ->
       GammaS = Gamma ,:: K ->
       <[[ GammaS |-- T \in * ]]> ->
       <[[ Gamma |-- -/::K, T \in * ]]>
   | K_TAbs : forall Gamma GammaS K T K',
-      wf_kind Gamma K ->
+      <[| Gamma |-- K |]> ->
       GammaS = Gamma ,:: K ->
       <[[ GammaS |-- T \in K' ]]> ->
-      <[[ Gamma |-- \::K, T \in {KiTPi K K'} ]]>
+      <[[ Gamma |-- \::K, T \in Pi :: K, K' ]]>
   | K_TApp : forall Gamma S T K K' K'',
-      <[[ Gamma |-- S \in {KiTPi K K'} ]]> ->
+      <[[ Gamma |-- S \in Pi :: K, K' ]]> ->
       <[[ Gamma |-- T \in K ]]> ->
       K'' = ki_ty_betared K' T ->
       <[[ Gamma |-- S [T] \in K'' ]]>
   | K_Conv : forall Gamma T K J,
       <[[ Gamma |-- T \in K ]]> ->
       K ===ki J ->
-      wf_kind Gamma J ->
+      <[| Gamma |-- J |]> ->
       <[[ Gamma |-- T \in J ]]>
   | K_Unit : forall Gamma,
       <[[ Gamma |-- Unit \in * ]]>
@@ -346,7 +365,7 @@ with has_type : context -> Tm -> Ty -> Prop :=
       S' = ty_tm_betared S t2 ->
       <[ Gamma |-- t1 t2 \in S' ]>
   | T_TAbs : forall Gamma GammaS K T t1,
-      wf_kind Gamma K ->
+      <[| Gamma |-- K |]> ->
       GammaS = Gamma ,:: K ->
       <[ GammaS |-- t1 \in T ]> ->
       <[ Gamma |-- \::K, t1 \in -/::K, T ]>
@@ -363,29 +382,15 @@ with has_type : context -> Tm -> Ty -> Prop :=
   | T_Unit : forall Gamma,
       <[ Gamma |-- unit \in Unit ]>
 
-(* well-formed kinds *)
-with wf_kind : context -> Ki -> Prop :=
-  | WfK_Star : forall Gamma,
-      wf_kind Gamma KiStar
-  | WfK_Pi : forall Gamma GammaS T K,
-      <[[ Gamma |-- T \in * ]]> ->
-      GammaS = Gamma ,: T ->
-      wf_kind GammaS K ->
-      wf_kind Gamma (KiPi T K)
-  | WfK_TPi : forall Gamma GammaS K K',
-      wf_kind Gamma K ->
-      GammaS = Gamma ,:: K ->
-      wf_kind GammaS K' ->
-      wf_kind Gamma (KiTPi K K')
+    where "<[| Gamma '|--' K |]>" := (wf_kind Gamma K) : coc_scope
+    and "<[[ Gamma '|--' T '\in' K ]]>" := (has_kind Gamma T K) : coc_scope
+    and "<[ Gamma '|--' t '\in' T ]>" := (has_type Gamma t T) : coc_scope.
 
-    where "<[ Gamma '|--' t '\in' T ]>" := (has_type Gamma t T) : coc_scope
-    and "<[[ Gamma '|--' T '\in' K ]]>" := (has_kind Gamma T K) : coc_scope.
+Scheme wf_kind_mut := Induction for wf_kind Sort Prop
+with has_kind_mut := Induction for has_kind Sort Prop
+with has_type_mut := Induction for has_type Sort Prop.
 
-Scheme has_kind_mut := Induction for has_kind Sort Prop
-with has_type_mut := Induction for has_type Sort Prop
-with wf_kind_mut := Induction for wf_kind Sort Prop.
-
-Combined Scheme has_kind_has_type_wf_kind_mutind from has_kind_mut, has_type_mut, wf_kind_mut.
+Combined Scheme wf_kind_has_kind_has_type_mutind from wf_kind_mut, has_kind_mut, has_type_mut.
 
 (* well-formed contexts: each declaration is checked in the context before it *)
 Inductive wf_ctx : context -> Prop :=
@@ -393,7 +398,7 @@ Inductive wf_ctx : context -> Prop :=
       wf_ctx nil
   | WfC_Ty : forall Gamma K,
       wf_ctx Gamma ->
-      wf_kind Gamma K ->
+      <[| Gamma |-- K |]> ->
       wf_ctx (Gamma ,:: K)
   | WfC_Tm : forall Gamma T,
       wf_ctx Gamma ->
