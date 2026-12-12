@@ -49,6 +49,7 @@ Notation "'unit'" := TmUnit (in custom coc_tm at level 0) : coc_scope.
 Coercion TyVar : nat >-> Ty.
 Coercion TmVar : nat >-> Tm.
 
+(* mutual induction principle for Ki, Ty and Tm *)
 Scheme Ki_mut := Induction for Ki Sort Prop
 with Ty_mut := Induction for Ty Sort Prop
 with Tm_mut := Induction for Tm Sort Prop.
@@ -59,11 +60,11 @@ Reserved Notation "t '-->' t'" (at level 40).
 
 Inductive value : Tm -> Prop :=
   | v_abs : forall T t1,
-      value <{\:T, t1}>
+      value <{ \:T, t1 }>
   | v_tyabs : forall K t1,
-      value <{\::K, t1}>
+      value <{ \::K, t1 }>
   | v_unit :
-      value <{unit}>
+      value <{ unit }>
 .
 
 Definition tm_tm_betared (t v : Tm) : Tm :=
@@ -72,24 +73,24 @@ Definition tm_tm_betared (t v : Tm) : Tm :=
 Definition tm_ty_betared (t : Tm) (T : Ty) : Tm :=
   subst_Tm (scons T TyVar) TmVar t.
 
-Inductive step : Tm -> Tm -> Prop :=
+Inductive eval : Tm -> Tm -> Prop :=
   | ST_AppAbs : forall T t v,
          value v ->
-         <{(\:T, t) v}> --> tm_tm_betared t v
+         <{ (\:T, t) v }> --> tm_tm_betared t v
   | ST_App1 : forall t1 t1' t2,
          t1 --> t1' ->
-         <{t1 t2}> --> <{t1' t2}>
+         <{ t1 t2 }> --> <{ t1' t2 }>
   | ST_App2 : forall v1 t2 t2',
          value v1 ->
          t2 --> t2' ->
-         <{v1 t2}> --> <{v1  t2'}>
+         <{ v1 t2 }> --> <{ v1  t2' }>
   | ST_TAppAbs : forall K t1 T,
-         <{(\::K, t1) [T]}> --> tm_ty_betared t1 T
+         <{ (\::K, t1) [T] }> --> tm_ty_betared t1 T
   | ST_TApp : forall t1 t1' T,
          t1 --> t1' ->
-         <{t1 [T]}> --> <{t1' [T]}>
+         <{ t1 [T] }> --> <{ t1' [T] }>
 
-where "t '-->' t'" := (step t t').
+where "t '-->' t'" := (eval t t').
 
 Definition ty_tm_betared (T : Ty) (t : Tm) : Ty :=
   subst_Ty TyVar (scons t TmVar) T.
@@ -97,113 +98,114 @@ Definition ty_tm_betared (T : Ty) (t : Tm) : Ty :=
 Definition ty_ty_betared (T1 T2 : Ty) : Ty :=
   subst_Ty (scons T2 TyVar) TmVar T1.
 
-Reserved Notation "t1 ==>tm t2" (at level 97).
-Reserved Notation "T1 ==>ty T2" (at level 97).
-Reserved Notation "K1 ==>ki K2" (at level 97).
+Reserved Notation "t ==>tm t'" (at level 97).
+Reserved Notation "T ==>ty T'" (at level 97).
+Reserved Notation "K ==>ki K'" (at level 97).
 
-Inductive tm_eval_step : Tm -> Tm -> Prop :=
+Inductive tm_par : Tm -> Tm -> Prop :=
   | TMST_Var : forall (x : nat),
-      <{x}> ==>tm <{x}>
+      <{ x }> ==>tm <{ x }>
   | TMST_Unit :
-      <{unit}> ==>tm <{unit}>
-  | TMST_Abs : forall T1 T2 t1 t1',
-      T1 ==>ty T2 ->
-      t1 ==>tm t1' ->
-      <{\:T1, t1}> ==>tm <{\:T2, t1'}>
+      <{ unit }> ==>tm <{ unit }>
+  | TMST_Abs : forall T1 T1' t2 t2',
+      T1 ==>ty T1' ->
+      t2 ==>tm t2' ->
+      <{ \:T1, t2 }> ==>tm <{ \:T1', t2' }>
   | TMST_App : forall t1 t1' t2 t2',
       t1 ==>tm t1' ->
       t2 ==>tm t2' ->
-      <{t1 t2}> ==>tm <{t1' t2'}>
+      <{ t1 t2 }> ==>tm <{ t1' t2' }>
   | TMST_Red : forall T t1 t1' t2 t2' t',
       t1 ==>tm t1' ->
       t2 ==>tm t2' ->
       t' = tm_tm_betared t1' t2' ->
-      <{(\:T, t1) t2}> ==>tm t'
-  | TMST_TAbs : forall K1 J1 t1 t1',
-      K1 ==>ki J1 ->
+      <{ (\:T, t1) t2 }> ==>tm t'
+  | TMST_TAbs : forall K1 K1' t2 t2',
+      K1 ==>ki K1' ->
+      t2 ==>tm t2' ->
+      <{ \::K1, t2 }> ==>tm <{ \::K1', t2' }>
+  | TMST_TApp : forall t1 t1' T2 T2',
       t1 ==>tm t1' ->
-      <{\::K1, t1}> ==>tm <{\::J1, t1'}>
-  | TMST_TApp : forall t1 t1' T1 T2,
+      T2 ==>ty T2' ->
+      <{ t1 [T2] }> ==>tm <{ t1' [T2'] }>
+  | TMST_TRed : forall K t1 t1' T2 T2' t',
       t1 ==>tm t1' ->
-      T1 ==>ty T2 ->
-      <{t1 [T1]}> ==>tm <{t1' [T2]}>
-  | TMST_TRed : forall K t1 t1' T1 T2 t',
-      t1 ==>tm t1' ->
-      T1 ==>ty T2 ->
-      t' = tm_ty_betared t1' T2 ->
-      <{(\::K, t1) [T1]}> ==>tm t'
+      T2 ==>ty T2' ->
+      t' = tm_ty_betared t1' T2' ->
+      <{ (\::K, t1) [T2] }> ==>tm t'
 
-with ty_eval_step : Ty -> Ty -> Prop :=
+with ty_par : Ty -> Ty -> Prop :=
   | TST_Var : forall (X : nat),
-      <{{X}}> ==>ty <{{X}}>
+      <{{ X }}> ==>ty <{{ X }}>
   | TST_Unit :
-      <{{Unit}}> ==>ty <{{Unit}}>
-  | TST_Pi : forall T1 S1 T2 S2,
-      T1 ==>ty T2 ->
-      S1 ==>ty S2 ->
-      <{{||:T1, S1}}> ==>ty <{{||:T2, S2}}>
-  | TST_Abs : forall T1 S1 T2 S2,
-      T1 ==>ty T2 ->
-      S1 ==>ty S2 ->
-      <{{\:T1, S1}}> ==>ty <{{\:T2, S2}}>
-  | TST_App : forall T1 S1 t t',
-      T1 ==>ty S1 ->
-      t ==>tm t' ->
-      <{{T1 t}}> ==>ty <{{S1 t'}}>
-  | TST_Red : forall T S1 S2 t t' S,
-      S1 ==>ty S2 ->
-      t ==>tm t' ->
-      S = ty_tm_betared S2 t' ->
-      <{{(\:T, S1) t}}> ==>ty S
-  | TST_All : forall K1 J1 T1 S1,
-      K1 ==>ki J1 ->
-      T1 ==>ty S1 ->
-      <{{-/::K1, T1}}> ==>ty <{{-/::J1, S1}}>
-  | TST_TAbs : forall K1 J1 T1 S1,
-      K1 ==>ki J1 ->
-      T1 ==>ty S1 ->
-      <{{\::K1, T1}}> ==>ty <{{\::J1, S1}}>
-  | TST_TApp : forall T1 S1 T2 S2,
-      T1 ==>ty S1 ->
-      T2 ==>ty S2 ->
-      <{{T1 [T2]}}> ==>ty <{{S1 [S2]}}>
-  | TST_TRed : forall K T1 S1 T2 S2 S,
-      T1 ==>ty S1 ->
-      T2 ==>ty S2 ->
-      S = ty_ty_betared S1 S2 ->
-      <{{(\::K, T1) [T2]}}> ==>ty S
+      <{{ Unit }}> ==>ty <{{ Unit }}>
+  | TST_Pi : forall T1 T2 T1' T2',
+      T1 ==>ty T1' ->
+      T2 ==>ty T2' ->
+      <{{ ||:T1, T2 }}> ==>ty <{{ ||:T1', T2' }}>
+  | TST_Abs : forall T1 T2 T1' T2',
+      T1 ==>ty T1' ->
+      T2 ==>ty T2' ->
+      <{{ \:T1, T2 }}> ==>ty <{{ \:T1', T2' }}>
+  | TST_App : forall T1 T1' t2 t2',
+      T1 ==>ty T1' ->
+      t2 ==>tm t2' ->
+      <{{ T1 t2 }}> ==>ty <{{ T1' t2' }}>
+  | TST_Red : forall T T1 T1' t2 t2' S,
+      T1 ==>ty T1' ->
+      t2 ==>tm t2' ->
+      S = ty_tm_betared T1' t2' ->
+      <{{ (\:T, T1) t2 }}> ==>ty S
+  | TST_All : forall K1 K1' T2 T2',
+      K1 ==>ki K1' ->
+      T2 ==>ty T2' ->
+      <{{ -/::K1, T2 }}> ==>ty <{{ -/::K1', T2' }}>
+  | TST_TAbs : forall K1 K1' T2 T2',
+      K1 ==>ki K1' ->
+      T2 ==>ty T2' ->
+      <{{ \::K1, T2 }}> ==>ty <{{ \::K1', T2' }}>
+  | TST_TApp : forall T1 T1' T2 T2',
+      T1 ==>ty T1' ->
+      T2 ==>ty T2' ->
+      <{{ T1 [T2] }}> ==>ty <{{ T1' [T2'] }}>
+  | TST_TRed : forall K T1 T1' T2 T2' S,
+      T1 ==>ty T1' ->
+      T2 ==>ty T2' ->
+      S = ty_ty_betared T1' T2' ->
+      <{{ (\::K, T1) [T2] }}> ==>ty S
 
-with ki_eval_step : Ki -> Ki -> Prop :=
+with ki_par : Ki -> Ki -> Prop :=
   | KST_Star :
       <{| * |}> ==>ki <{| * |}>
-  | KST_Pi : forall T1 K1 T2 K2,
-      T1 ==>ty T2 ->
-      K1 ==>ki K2 ->
-      <{| Pi T1, K1 |}> ==>ki <{| Pi T2, K2 |}>
-  | KST_TPi : forall K1 J1 K2 J2,
-      K1 ==>ki J1 ->
-      K2 ==>ki J2 ->
-      <{| Pi :: K1, K2 |}> ==>ki <{| Pi :: J1, J2 |}>
+  | KST_Pi : forall T1 K2 T1' K2',
+      T1 ==>ty T1' ->
+      K2 ==>ki K2' ->
+      <{| Pi T1, K2 |}> ==>ki <{| Pi T1', K2' |}>
+  | KST_TPi : forall K1 K1' K2 K2',
+      K1 ==>ki K1' ->
+      K2 ==>ki K2' ->
+      <{| Pi :: K1, K2 |}> ==>ki <{| Pi :: K1', K2' |}>
 
-where "t1 ==>tm t2" := (tm_eval_step t1 t2) : coc_scope
-and " T1 ==>ty T2 " := (ty_eval_step T1 T2) : coc_scope
-and "K1 ==>ki K2" := (ki_eval_step K1 K2) : coc_scope.
+where "t ==>tm t'" := (tm_par t t') : coc_scope
+and " T ==>ty T' " := (ty_par T T') : coc_scope
+and "K ==>ki K'" := (ki_par K K') : coc_scope.
 
-Scheme tm_eval_step_mut := Induction for tm_eval_step Sort Prop
-with ty_eval_step_mut := Induction for ty_eval_step Sort Prop
-with ki_eval_step_mut := Induction for ki_eval_step Sort Prop.
+(* mutual induction principle for tm_par, ty_par and ki_par *)
+Scheme tm_par_mut := Minimality for tm_par Sort Prop
+with ty_par_mut := Minimality for ty_par Sort Prop
+with ki_par_mut := Minimality for ki_par Sort Prop.
 
-Combined Scheme tm_ty_ki_eval_step_mutind from tm_eval_step_mut, ty_eval_step_mut, ki_eval_step_mut.
+Combined Scheme tm_ty_ki_par_mutind from tm_par_mut, ty_par_mut, ki_par_mut.
 
-(* multi-step evaluation *)
-Notation "t1 ==>*tm t2" := (clos_refl_trans_1n Tm tm_eval_step t1 t2) (at level 97) : coc_scope.
-Notation "T1 ==>*ty T2" := (clos_refl_trans_1n Ty ty_eval_step T1 T2) (at level 97) : coc_scope.
-Notation "K1 ==>*ki K2" := (clos_refl_trans_1n Ki ki_eval_step K1 K2) (at level 97) : coc_scope.
+(* multi-step parallel reduction *)
+Notation "t ==>*tm t'" := (clos_refl_trans_1n Tm tm_par t t') (at level 97) : coc_scope.
+Notation "T ==>*ty T'" := (clos_refl_trans_1n Ty ty_par T T') (at level 97) : coc_scope.
+Notation "K ==>*ki K'" := (clos_refl_trans_1n Ki ki_par K K') (at level 97) : coc_scope.
 
 (* conversion *)
-Definition tm_eq t1 t2 := clos_refl_sym_trans_1n Tm tm_eval_step t1 t2.
-Definition ty_eq T1 T2 := clos_refl_sym_trans_1n Ty ty_eval_step T1 T2.
-Definition ki_eq K1 K2 := clos_refl_sym_trans_1n Ki ki_eval_step K1 K2.
+Definition tm_eq t1 t2 := clos_refl_sym_trans_1n Tm tm_par t1 t2.
+Definition ty_eq T1 T2 := clos_refl_sym_trans_1n Ty ty_par T1 T2.
+Definition ki_eq K1 K2 := clos_refl_sym_trans_1n Ki ki_par K1 K2.
 
 Notation "t1 ===tm t2" := (tm_eq t1 t2) (at level 99) : coc_scope.
 Notation "T1 ===ty T2" := (ty_eq T1 T2) (at level 99) : coc_scope.
@@ -308,7 +310,7 @@ Inductive wf_kind : context -> Ki -> Prop :=
       <[| GammaS |-- K' |]> ->
       <[| Gamma |-- Pi :: K, K' |]>
 
-with has_kind : context -> Ty -> Ki -> Prop :=
+with kinding : context -> Ty -> Ki -> Prop :=
   | K_Var : forall Gamma X K,
       ty_lookup Gamma X = Some K ->
       <[[ Gamma |-- X \in K ]]>
@@ -350,7 +352,7 @@ with has_kind : context -> Ty -> Ki -> Prop :=
   | K_Unit : forall Gamma,
       <[[ Gamma |-- Unit \in * ]]>
 
-with has_type : context -> Tm -> Ty -> Prop :=
+with typing : context -> Tm -> Ty -> Prop :=
   | T_Var : forall Gamma x T,
       tm_lookup Gamma x = Some T ->
       <[ Gamma |-- x \in T ]>
@@ -383,14 +385,15 @@ with has_type : context -> Tm -> Ty -> Prop :=
       <[ Gamma |-- unit \in Unit ]>
 
     where "<[| Gamma '|--' K |]>" := (wf_kind Gamma K) : coc_scope
-    and "<[[ Gamma '|--' T '\in' K ]]>" := (has_kind Gamma T K) : coc_scope
-    and "<[ Gamma '|--' t '\in' T ]>" := (has_type Gamma t T) : coc_scope.
+    and "<[[ Gamma '|--' T '\in' K ]]>" := (kinding Gamma T K) : coc_scope
+    and "<[ Gamma '|--' t '\in' T ]>" := (typing Gamma t T) : coc_scope.
 
-Scheme wf_kind_mut := Induction for wf_kind Sort Prop
-with has_kind_mut := Induction for has_kind Sort Prop
-with has_type_mut := Induction for has_type Sort Prop.
+(* mutual induction principle for wf_kind, kinding and typing *)
+Scheme wf_kind_mut := Minimality for wf_kind Sort Prop
+with kinding_mut := Minimality for kinding Sort Prop
+with typing_mut := Minimality for typing Sort Prop.
 
-Combined Scheme wf_kind_has_kind_has_type_mutind from wf_kind_mut, has_kind_mut, has_type_mut.
+Combined Scheme wf_kind_kinding_typing_mutind from wf_kind_mut, kinding_mut, typing_mut.
 
 (* well-formed contexts: each declaration is checked in the context before it *)
 Inductive wf_ctx : context -> Prop :=

@@ -1,9 +1,8 @@
-From Stdlib Require Import Nat List FunctionalExtensionality Relations.
-From LF Require Export Maps syntax unscoped.
+From Stdlib Require Import List FunctionalExtensionality Relations.
+From LF Require Export syntax unscoped.
 
 Declare Scope lf_scope.
 Open Scope lf_scope.
-Notation "n =? m" := (Nat.eqb n m) : lf_scope.
 
 Declare Custom Entry lf_ki.
 Declare Custom Entry lf_ty.
@@ -27,6 +26,7 @@ Notation "{ T }" := T (in custom lf_ty at level 0, T constr at level 99, only pa
 Notation "||: T ',' S" := (TyPi T S) (in custom lf_ty at level 90, T custom lf_ty at level 99, S custom lf_ty at level 99) : lf_scope.
 Notation "\: T ',' S" := (TyAbs T S) (in custom lf_ty at level 90, T custom lf_ty at level 99, S custom lf_ty at level 99) : lf_scope.
 Notation "T t" := (TyTmApp T t) (in custom lf_ty at level 11, left associativity, t custom lf_tm at level 0) : lf_scope.
+Notation "T1 -> T2" := (TyPi T1 (ren_Ty Datatypes.S T2)) (in custom lf_ty at level 50, right associativity) : lf_scope.
 Notation "'Unit'" := TyUnit (in custom lf_ty at level 0) : lf_scope.
 
 (* Terms *)
@@ -42,129 +42,125 @@ Notation "'unit'" := TmUnit (in custom lf_tm at level 0) : lf_scope.
 Coercion TyVar : nat >-> Ty.
 Coercion TmVar : nat >-> Tm.
 
-Definition ren_Ki (xi : nat -> nat) (K : Ki) : Ki :=
-  subst_Ki (core.funcomp TmVar xi) K.
+Definition ren_Ki (xi_Tm : nat -> nat) (K : Ki) : Ki :=
+  subst_Ki (core.funcomp TmVar xi_Tm) K.
 
-Definition sigma_tm_empty : nat -> Tm := fun n => TmVar n.
-Definition sigma_tm_one (x: nat) (s: Tm) : nat -> Tm :=
-  fun n => if n=?x then s else TmVar n.
 
-Notation "'(' x '\->' s ')'" := (sigma_tm_one x s) (in custom lf_tm, x constr, s custom lf_tm, only parsing) : lf_scope.
-Notation "'[' x ':=' s ']' K" := (subst_Ki (sigma_tm_one x s) K)
-    (in custom lf_ki at level 5, K custom lf_ki at next level, right associativity) : lf_scope.
-Notation "'[' x ':=' s ']' T" := (subst_Ty (sigma_tm_one x s) T)
-    (in custom lf_ty at level 5, T custom lf_ty at next level, right associativity) : lf_scope.
-Notation "'[' x ':=' s ']' t" := (subst_Tm (sigma_tm_one x s) t)
-    (in custom lf_tm at level 5, t custom lf_tm at next level, right associativity) : lf_scope.
+(* mutual induction principle for Ty and Tm *)
+Scheme Ty_mut := Induction for Ty Sort Prop
+with Tm_mut := Induction for Tm Sort Prop.
+
+Combined Scheme Ty_Tm_mutind from Ty_mut, Tm_mut.
 
 Reserved Notation "t '-->' t'" (at level 40).
 
 Inductive value : Tm -> Prop :=
   | v_abs : forall T t1,
-      value <{\:T, t1}>
+      value <{ \:T, t1 }>
   | v_unit :
-      value <{unit}>
+      value <{ unit }>
 .
 
 Definition tm_tm_betared (t v : Tm) : Tm :=
   subst_Tm (scons v TmVar) t.
 
-Inductive step : Tm -> Tm -> Prop :=
+Inductive eval : Tm -> Tm -> Prop :=
   | ST_AppAbs : forall T t v,
          value v ->
-         <{(\:T, t) v}> --> tm_tm_betared t v
+         <{ (\:T, t) v }> --> tm_tm_betared t v
   | ST_App1 : forall t1 t1' t2,
          t1 --> t1' ->
-         <{t1 t2}> --> <{t1' t2}>
+         <{ t1 t2 }> --> <{ t1' t2 }>
   | ST_App2 : forall v1 t2 t2',
          value v1 ->
          t2 --> t2' ->
-         <{v1 t2}> --> <{v1  t2'}>
+         <{ v1 t2 }> --> <{ v1  t2' }>
 
-where "t '-->' t'" := (step t t').
+where "t '-->' t'" := (eval t t').
 
 Definition ty_tm_betared (T : Ty) (t : Tm) : Ty :=
   subst_Ty (scons t TmVar) T.
 
-Reserved Notation "t1 ==>tm t2" (at level 97).
-Reserved Notation "T1 ==>ty T2" (at level 97).
+Reserved Notation "t ==>tm t'" (at level 97).
+Reserved Notation "T ==>ty T'" (at level 97).
 
-Inductive tm_eval_step : Tm -> Tm -> Prop :=
+Inductive tm_par : Tm -> Tm -> Prop :=
   | TMST_Var : forall (x : nat),
-      <{x}> ==>tm <{x}>
+      <{ x }> ==>tm <{ x }>
   | TMST_Unit :
-      <{unit}> ==>tm <{unit}>
-  | TMST_Abs : forall T1 T2 t1 t1',
-      T1 ==>ty T2 ->
-      t1 ==>tm t1' ->
-      <{\:T1, t1}> ==>tm <{\:T2, t1'}>
+      <{ unit }> ==>tm <{ unit }>
+  | TMST_Abs : forall T1 T1' t2 t2',
+      T1 ==>ty T1' ->
+      t2 ==>tm t2' ->
+      <{ \:T1, t2 }> ==>tm <{ \:T1', t2' }>
   | TMST_App : forall t1 t1' t2 t2',
       t1 ==>tm t1' ->
       t2 ==>tm t2' ->
-      <{t1 t2}> ==>tm <{t1' t2'}>
+      <{ t1 t2 }> ==>tm <{ t1' t2' }>
   | TMST_Red : forall T t1 t1' t2 t2' t',
       t1 ==>tm t1' ->
       t2 ==>tm t2' ->
       t' = tm_tm_betared t1' t2' ->
-      <{(\:T, t1) t2}> ==>tm t'
+      <{ (\:T, t1) t2 }> ==>tm t'
 
-with ty_eval_step : Ty -> Ty -> Prop :=
+with ty_par : Ty -> Ty -> Prop :=
   | TST_Var : forall (X : nat),
-      <{{X}}> ==>ty <{{X}}>
+      <{{ X }}> ==>ty <{{ X }}>
   | TST_Unit :
-      <{{Unit}}> ==>ty <{{Unit}}>
-  | TST_Pi : forall T1 S1 T2 S2,
-      T1 ==>ty T2 ->
-      S1 ==>ty S2 ->
-      <{{||:T1, S1}}> ==>ty <{{||:T2, S2}}>
-  | TST_Abs : forall T1 S1 T2 S2,
-      T1 ==>ty T2 ->
-      S1 ==>ty S2 ->
-      <{{\:T1, S1}}> ==>ty <{{\:T2, S2}}>
-  | TST_App : forall T1 S1 t t',
-      T1 ==>ty S1 ->
-      t ==>tm t' ->
-      <{{T1 t}}> ==>ty <{{S1 t'}}>
-  | TST_Red : forall T S1 S2 t t' S,
-      S1 ==>ty S2 ->
-      t ==>tm t' ->
-      S = ty_tm_betared S2 t' ->
-      <{{(\:T, S1) t}}> ==>ty S
+      <{{ Unit }}> ==>ty <{{ Unit }}>
+  | TST_Pi : forall T1 T2 T1' T2',
+      T1 ==>ty T1' ->
+      T2 ==>ty T2' ->
+      <{{ ||:T1, T2 }}> ==>ty <{{ ||:T1', T2' }}>
+  | TST_Abs : forall T1 T2 T1' T2',
+      T1 ==>ty T1' ->
+      T2 ==>ty T2' ->
+      <{{ \:T1, T2 }}> ==>ty <{{ \:T1', T2' }}>
+  | TST_App : forall T1 T1' t2 t2',
+      T1 ==>ty T1' ->
+      t2 ==>tm t2' ->
+      <{{ T1 t2 }}> ==>ty <{{ T1' t2' }}>
+  | TST_Red : forall T T1 T1' t2 t2' S,
+      T1 ==>ty T1' ->
+      t2 ==>tm t2' ->
+      S = ty_tm_betared T1' t2' ->
+      <{{ (\:T, T1) t2 }}> ==>ty S
 
-where "t1 ==>tm t2" := (tm_eval_step t1 t2) : lf_scope
-and " T1 ==>ty T2 " := (ty_eval_step T1 T2) : lf_scope.
+where "t ==>tm t'" := (tm_par t t') : lf_scope
+and " T ==>ty T' " := (ty_par T T') : lf_scope.
 
-Scheme tm_eval_step_mut := Induction for tm_eval_step Sort Prop
-with ty_eval_step_mut := Induction for ty_eval_step Sort Prop.
+(* mutual induction principle for tm_par and ty_par *)
+Scheme tm_par_mut := Minimality for tm_par Sort Prop
+with ty_par_mut := Minimality for ty_par Sort Prop.
 
-Combined Scheme tm_ty_eval_step_mutind from tm_eval_step_mut, ty_eval_step_mut.
+Combined Scheme tm_ty_par_mutind from tm_par_mut, ty_par_mut.
 
-(* multi-step evaluation: the reflexive-transitive closure of one-step evaluation *)
-Notation "t1 ==>*tm t2" := (clos_refl_trans_1n Tm tm_eval_step t1 t2) (at level 97) : lf_scope.
-Notation "T1 ==>*ty T2" := (clos_refl_trans_1n Ty ty_eval_step T1 T2) (at level 97) : lf_scope.
+(* multi-step parallel reduction *)
+Notation "t ==>*tm t'" := (clos_refl_trans_1n Tm tm_par t t') (at level 97) : lf_scope.
+Notation "T ==>*ty T'" := (clos_refl_trans_1n Ty ty_par T T') (at level 97) : lf_scope.
 
-(* conversion: the equivalence closure of one-step evaluation *)
-Definition tm_eq t1 t2 := clos_refl_sym_trans_1n Tm tm_eval_step t1 t2.
-Definition ty_eq T1 T2 := clos_refl_sym_trans_1n Ty ty_eval_step T1 T2.
+(* equivalence *)
+Definition tm_eq t1 t2 := clos_refl_sym_trans_1n Tm tm_par t1 t2.
+Definition ty_eq T1 T2 := clos_refl_sym_trans_1n Ty ty_par T1 T2.
 
 Notation "t1 ===tm t2" := (tm_eq t1 t2) (at level 99) : lf_scope.
 Notation "T1 ===ty T2" := (ty_eq T1 T2) (at level 99) : lf_scope.
 
-Reserved Notation "K1 ==>ki K2" (at level 97).
+Reserved Notation "K ==>ki K'" (at level 97).
 
-Inductive ki_eval_step : Ki -> Ki -> Prop :=
+Inductive ki_par : Ki -> Ki -> Prop :=
   | KST_Star :
       <{| * |}> ==>ki <{| * |}>
-  | KST_Pi : forall T1 K1 T2 K2,
-      T1 ==>ty T2 ->
-      K1 ==>ki K2 ->
-      <{| Pi T1, K1 |}> ==>ki <{| Pi T2, K2 |}>
+  | KST_Pi : forall T1 K2 T1' K2',
+      T1 ==>ty T1' ->
+      K2 ==>ki K2' ->
+      <{| Pi T1, K2 |}> ==>ki <{| Pi T1', K2' |}>
 
-where "K1 ==>ki K2" := (ki_eval_step K1 K2) : lf_scope.
+where "K ==>ki K'" := (ki_par K K') : lf_scope.
 
-Notation "K1 ==>*ki K2" := (clos_refl_trans_1n Ki ki_eval_step K1 K2) (at level 97) : lf_scope.
+Notation "K ==>*ki K'" := (clos_refl_trans_1n Ki ki_par K K') (at level 97) : lf_scope.
 
-Definition ki_eq := clos_refl_sym_trans_1n Ki ki_eval_step.
+Definition ki_eq := clos_refl_sym_trans_1n Ki ki_par.
 
 Notation "K1 ===ki K2" := (ki_eq K1 K2) (at level 99) : lf_scope.
 
@@ -245,14 +241,44 @@ Definition push_ty (K : Ki) (G : context) : context :=
   DTy (tyshift_Ki K) :: map tyshift_decl G.
 
 Notation "G ',:' T" := (push_tm T G)
-  (at level 50, left associativity, T custom lf_ty at level 99, format "G  ,:  T") : lf_scope.
+  (at level 50, left associativity, T custom lf_ty at level 49, format "G  ,:  T") : lf_scope.
 Notation "G ',::' K" := (push_ty K G)
   (at level 50, left associativity, K custom lf_ki at level 99, format "G  ,::  K") : lf_scope.
 
+(* outermost type constructor *)
+Inductive ty_form : Type :=
+  | FPi
+  | FUnit.
+
+Definition ty_form_of_type (T : Ty) : option ty_form :=
+  match T with
+  | <{{ ||: _, _ }}> => Some FPi
+  | <{{ Unit }}> => Some FUnit
+  | _ => None
+  end.
+
+Definition ty_form_of_term (t : Tm) : option ty_form :=
+  match t with
+  | <{ \:_, _ }> => Some FPi
+  | <{ unit }> => Some FUnit
+  | _ => None
+  end.
+
+Reserved Notation "<[| Gamma '|--' K |]>" (at level 0, Gamma at level 99, K custom lf_ki).
 Reserved Notation "<[[ Gamma '|--' T '\in' K ]]>" (at level 0, Gamma at level 99, T custom lf_ty, K custom lf_ki).
 Reserved Notation "<[ Gamma '|--' t '\in' T ]>" (at level 0, Gamma at level 99, t custom lf_tm, T custom lf_ty).
 
-Inductive has_kind : context -> Ty -> Ki -> Prop :=
+(* well-formed kinds *)
+Inductive wf_kind : context -> Ki -> Prop :=
+  | WfK_Star : forall Gamma,
+      <[| Gamma |-- * |]>
+  | WfK_Pi : forall Gamma GammaS T K,
+      <[[ Gamma |-- T \in * ]]> ->
+      GammaS = Gamma ,: T ->
+      <[| GammaS |-- K |]> ->
+      <[| Gamma |-- Pi T, K |]>
+
+with kinding : context -> Ty -> Ki -> Prop :=
   | K_Var : forall Gamma X K,
       ty_lookup Gamma X = Some K ->
       <[[ Gamma |-- X \in K ]]>
@@ -265,21 +291,21 @@ Inductive has_kind : context -> Ty -> Ki -> Prop :=
       <[[ Gamma |-- T \in * ]]> ->
       GammaS = Gamma ,: T ->
       <[[ GammaS |-- S \in K ]]> ->
-      <[[ Gamma |-- \:T, S \in {KiPi T K} ]]>
+      <[[ Gamma |-- \:T, S \in Pi T, K ]]>
   | K_App : forall Gamma S T t K K',
-      <[[ Gamma |-- S \in {KiPi T K} ]]> ->
+      <[[ Gamma |-- S \in Pi T, K ]]> ->
       <[ Gamma |-- t \in T ]> ->
       K' = ki_tm_betared K t ->
       <[[ Gamma |-- S t \in K' ]]>
   | K_Conv : forall Gamma T K J,
       <[[ Gamma |-- T \in K ]]> ->
       K ===ki J ->
-      wf_kind Gamma J ->
+      <[| Gamma |-- J |]> ->
       <[[ Gamma |-- T \in J ]]>
   | K_Unit : forall Gamma,
       <[[ Gamma |-- Unit \in * ]]>
 
-with has_type : context -> Tm -> Ty -> Prop :=
+with typing : context -> Tm -> Ty -> Prop :=
   | T_Var : forall Gamma x T,
       tm_lookup Gamma x = Some T ->
       <[ Gamma |-- x \in T ]>
@@ -301,24 +327,16 @@ with has_type : context -> Tm -> Ty -> Prop :=
   | T_Unit : forall Gamma,
       <[ Gamma |-- unit \in Unit ]>
 
-(* well-formed kinds *)
-with wf_kind : context -> Ki -> Prop :=
-  | WfK_Star : forall Gamma,
-      wf_kind Gamma KiStar
-  | WfK_Pi : forall Gamma GammaS T K,
-      <[[ Gamma |-- T \in * ]]> ->
-      GammaS = Gamma ,: T ->
-      wf_kind GammaS K ->
-      wf_kind Gamma (KiPi T K)
+    where "<[| Gamma '|--' K |]>" := (wf_kind Gamma K) : lf_scope
+    and "<[[ Gamma '|--' T '\in' K ]]>" := (kinding Gamma T K) : lf_scope
+    and "<[ Gamma '|--' t '\in' T ]>" := (typing Gamma t T) : lf_scope.
 
-    where "<[ Gamma '|--' t '\in' T ]>" := (has_type Gamma t T) : lf_scope
-    and "<[[ Gamma '|--' T '\in' K ]]>" := (has_kind Gamma T K) : lf_scope.
+(* mutual induction principle for wf_kind, kinding and typing *)
+Scheme wf_kind_mut := Minimality for wf_kind Sort Prop
+with kinding_mut := Minimality for kinding Sort Prop
+with typing_mut := Minimality for typing Sort Prop.
 
-Scheme has_kind_mut := Induction for has_kind Sort Prop
-with has_type_mut := Induction for has_type Sort Prop
-with wf_kind_mut := Induction for wf_kind Sort Prop.
-
-Combined Scheme has_kind_has_type_wf_kind_mutind from has_kind_mut, has_type_mut, wf_kind_mut.
+Combined Scheme wf_kind_kinding_typing_mutind from wf_kind_mut, kinding_mut, typing_mut.
 
 (* well-formed contexts: each declaration is checked in the context before it *)
 Inductive wf_ctx : context -> Prop :=
@@ -326,7 +344,7 @@ Inductive wf_ctx : context -> Prop :=
       wf_ctx nil
   | WfC_Ty : forall Gamma K,
       wf_ctx Gamma ->
-      wf_kind Gamma K ->
+      <[| Gamma |-- K |]> ->
       wf_ctx (Gamma ,:: K)
   | WfC_Tm : forall Gamma T,
       wf_ctx Gamma ->

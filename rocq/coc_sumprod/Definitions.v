@@ -204,6 +204,9 @@ Definition ty_tm_betared (T : Ty) (t : Tm) : Ty :=
 Definition ty_ty_betared (T1 T2 : Ty) : Ty :=
   subst_Ty (scons T2 TyVar) TmVar T1.
 
+Definition ty_inj_subst (T : Ty) (i : nat) : Ty :=
+  subst_Ty TyVar (scons (TmInj i (TmVar var_zero)) (core.funcomp TmVar shift)) T.
+
 Reserved Notation "t ==>tm t'" (at level 97).
 Reserved Notation "T ==>ty T'" (at level 97).
 Reserved Notation "K ==>ki K'" (at level 97).
@@ -648,7 +651,7 @@ Inductive wf_kind : context -> Ki -> Prop :=
       <[| GammaS |-- K' |]> ->
       <[| Gamma |-- Pi :: K, K' |]>
 
-with has_kind : context -> Ty -> Ki -> Prop :=
+with kinding : context -> Ty -> Ki -> Prop :=
   | K_Var : forall Gamma X K,
       ty_lookup Gamma X = Some K ->
       <[[ Gamma |-- X \in K ]]>
@@ -696,7 +699,7 @@ with has_kind : context -> Ty -> Ki -> Prop :=
   | K_Unit : forall Gamma,
       <[[ Gamma |-- Unit \in * ]]>
 
-with has_type : context -> Tm -> Ty -> Prop :=
+with typing : context -> Tm -> Ty -> Prop :=
   | T_Var : forall Gamma x T,
       tm_lookup Gamma x = Some T ->
       <[ Gamma |-- x \in T ]>
@@ -726,7 +729,7 @@ with has_type : context -> Tm -> Ty -> Prop :=
       <[[ Gamma |-- S \in * ]]> ->
       <[ Gamma |-- t \in S ]>
   | T_Tuple : forall Gamma ts Ts,
-      Forall2 (has_type Gamma) ts Ts ->
+      Forall2 (typing Gamma) ts Ts ->
       <[ Gamma |-- tuple ts \in Prod Ts ]>
   | T_Proj : forall Gamma i t1 Ts Ti,
       <[ Gamma |-- t1 \in Prod Ts ]> ->
@@ -737,20 +740,24 @@ with has_type : context -> Tm -> Ty -> Prop :=
       nth_error Ts i = Some Ti ->
       <[[ Gamma |-- Sum Ts \in * ]]> ->
       <[ Gamma |-- inj i t1 \in Sum Ts ]>
-  | T_Case : forall Gamma t1 ts Ts S,
+  | T_Case : forall Gamma GammaS t1 ts Ts S S',
       <[ Gamma |-- t1 \in Sum Ts ]> ->
-      Forall2 (fun t Ti => <[ Gamma |-- t \in Ti -> S ]>) ts Ts ->
-      <[[ Gamma |-- S \in * ]]> ->
-      <[ Gamma |-- case t1 of ts \in S ]>
+      GammaS = Gamma ,: Sum Ts ->
+      <[[ GammaS |-- S \in * ]]> ->
+      length ts = length Ts ->
+      (forall i ti Ti, nth_error ts i = Some ti -> nth_error Ts i = Some Ti ->
+       <[ Gamma |-- ti \in ||:Ti, {ty_inj_subst S i} ]>) ->
+      S' = ty_tm_betared S t1 ->
+      <[ Gamma |-- case t1 of ts \in S' ]>
   | T_Unit : forall Gamma,
       <[ Gamma |-- unit \in Unit ]>
 
     where "<[| Gamma '|--' K |]>" := (wf_kind Gamma K) : coc_scope
-    and "<[[ Gamma '|--' T '\in' K ]]>" := (has_kind Gamma T K) : coc_scope
-    and "<[ Gamma '|--' t '\in' T ]>" := (has_type Gamma t T) : coc_scope.
+    and "<[[ Gamma '|--' T '\in' K ]]>" := (kinding Gamma T K) : coc_scope
+    and "<[ Gamma '|--' t '\in' T ]>" := (typing Gamma t T) : coc_scope.
 
-(* mutual nested induction principle for wf_kind, has_kind and has_type *)
-Section wf_kind_has_kind_has_type_ind2.
+(* mutual nested induction principle for wf_kind, kinding and typing *)
+Section wf_kind_kinding_typing_ind2.
   Variable P_wfki : context -> Ki -> Prop.
   Variable P_kinding : context -> Ty -> Ki -> Prop.
   Variable P_typing : context -> Tm -> Ty -> Prop.
@@ -871,101 +878,98 @@ Section wf_kind_has_kind_has_type_ind2.
     forall (Hi : nth_error Ts i = Some Ti) (H2 : <[[ Gamma |-- Sum Ts \in * ]]>),
     P_kinding Gamma (TySum Ts) KiStar ->
     P_typing Gamma (TmInj i t1) (TySum Ts).
-  Hypothesis H_T_Case : forall (Gamma : context) (t1 : Tm) (ts : list Tm) (Ts : list Ty) (S : Ty)
+  Hypothesis H_T_Case : forall (Gamma GammaS : context) (t1 : Tm) (ts : list Tm) (Ts : list Ty) (S S' : Ty)
     (H1 : <[ Gamma |-- t1 \in Sum Ts ]>),
     P_typing Gamma t1 (TySum Ts) ->
-    Forall2 (fun t Ti => <[ Gamma |-- t \in Ti -> S ]> /\ P_typing Gamma t <{{ Ti -> S }}>) ts Ts ->
-    forall H2 : <[[ Gamma |-- S \in * ]]>,
-    P_kinding Gamma S KiStar ->
-    P_typing Gamma (TmCase t1 ts) S.
+    forall (HeqG : GammaS = Gamma ,: Sum Ts) (H2 : <[[ GammaS |-- S \in * ]]>),
+    P_kinding GammaS S KiStar ->
+    forall (Hlen : length ts = length Ts)
+      (HF : forall i ti Ti, nth_error ts i = Some ti -> nth_error Ts i = Some Ti ->
+            <[ Gamma |-- ti \in ||:Ti, {ty_inj_subst S i} ]>),
+    (forall i ti Ti, nth_error ts i = Some ti -> nth_error Ts i = Some Ti ->
+     P_typing Gamma ti <{{ ||:Ti, {ty_inj_subst S i} }}>) ->
+    forall HeqS : S' = ty_tm_betared S t1,
+    P_typing Gamma (TmCase t1 ts) S'.
   Hypothesis H_T_Unit : forall Gamma : context, P_typing Gamma TmUnit TyUnit.
 
   Fixpoint wf_kind_mut2 Gamma K (H : <[| Gamma |-- K |]>) {struct H} : P_wfki Gamma K :=
     match H in wf_kind Gamma K return P_wfki Gamma K with
     | WfK_Star Gamma => H_WfK_Star Gamma
     | WfK_Pi Gamma GammaS T K H1 Heq H2 =>
-        H_WfK_Pi Gamma GammaS T K H1 (has_kind_mut2 _ _ _ H1) Heq H2 (wf_kind_mut2 _ _ H2)
+        H_WfK_Pi Gamma GammaS T K H1 (kinding_mut2 _ _ _ H1) Heq H2 (wf_kind_mut2 _ _ H2)
     | WfK_TPi Gamma GammaS K K' H1 Heq H2 =>
         H_WfK_TPi Gamma GammaS K K' H1 (wf_kind_mut2 _ _ H1) Heq H2 (wf_kind_mut2 _ _ H2)
     end
-  with has_kind_mut2 Gamma T K (H : <[[ Gamma |-- T \in K ]]>) {struct H} : P_kinding Gamma T K :=
+  with kinding_mut2 Gamma T K (H : <[[ Gamma |-- T \in K ]]>) {struct H} : P_kinding Gamma T K :=
     let fix allP Gamma Ts (HF : Forall (fun T => <[[ Gamma |-- T \in * ]]>) Ts) :
         Forall (fun T => <[[ Gamma |-- T \in * ]]> /\ P_kinding Gamma T KiStar) Ts :=
         match HF with
         | Forall_nil _ => Forall_nil _
         | @Forall_cons _ _ T Ts' HT HF' =>
-            Forall_cons _ (conj HT (has_kind_mut2 _ _ _ HT)) (allP Gamma Ts' HF')
+            Forall_cons _ (conj HT (kinding_mut2 _ _ _ HT)) (allP Gamma Ts' HF')
         end
     in
-    match H in has_kind Gamma T K return P_kinding Gamma T K with
+    match H in kinding Gamma T K return P_kinding Gamma T K with
     | K_Var Gamma X K HX => H_K_Var Gamma X K HX
     | K_Pi Gamma GammaS T S1 H1 Heq H2 =>
-        H_K_Pi Gamma GammaS T S1 H1 (has_kind_mut2 _ _ _ H1) Heq H2 (has_kind_mut2 _ _ _ H2)
+        H_K_Pi Gamma GammaS T S1 H1 (kinding_mut2 _ _ _ H1) Heq H2 (kinding_mut2 _ _ _ H2)
     | K_Abs Gamma GammaS T S1 K H1 Heq H2 =>
-        H_K_Abs Gamma GammaS T S1 K H1 (has_kind_mut2 _ _ _ H1) Heq H2 (has_kind_mut2 _ _ _ H2)
+        H_K_Abs Gamma GammaS T S1 K H1 (kinding_mut2 _ _ _ H1) Heq H2 (kinding_mut2 _ _ _ H2)
     | K_App Gamma S1 T t K K' H1 H2 Heq =>
-        H_K_App Gamma S1 T t K K' H1 (has_kind_mut2 _ _ _ H1) H2 (has_type_mut2 _ _ _ H2) Heq
+        H_K_App Gamma S1 T t K K' H1 (kinding_mut2 _ _ _ H1) H2 (typing_mut2 _ _ _ H2) Heq
     | K_All Gamma GammaS K T H1 Heq H2 =>
-        H_K_All Gamma GammaS K T H1 (wf_kind_mut2 _ _ H1) Heq H2 (has_kind_mut2 _ _ _ H2)
+        H_K_All Gamma GammaS K T H1 (wf_kind_mut2 _ _ H1) Heq H2 (kinding_mut2 _ _ _ H2)
     | K_TAbs Gamma GammaS K T K' H1 Heq H2 =>
-        H_K_TAbs Gamma GammaS K T K' H1 (wf_kind_mut2 _ _ H1) Heq H2 (has_kind_mut2 _ _ _ H2)
+        H_K_TAbs Gamma GammaS K T K' H1 (wf_kind_mut2 _ _ H1) Heq H2 (kinding_mut2 _ _ _ H2)
     | K_TApp Gamma S1 T K K' K'' H1 H2 Heq =>
-        H_K_TApp Gamma S1 T K K' K'' H1 (has_kind_mut2 _ _ _ H1) H2 (has_kind_mut2 _ _ _ H2) Heq
+        H_K_TApp Gamma S1 T K K' K'' H1 (kinding_mut2 _ _ _ H1) H2 (kinding_mut2 _ _ _ H2) Heq
     | K_Conv Gamma T K J H1 Heq H2 =>
-        H_K_Conv Gamma T K J H1 (has_kind_mut2 _ _ _ H1) Heq H2 (wf_kind_mut2 _ _ H2)
+        H_K_Conv Gamma T K J H1 (kinding_mut2 _ _ _ H1) Heq H2 (wf_kind_mut2 _ _ H2)
     | K_Prod Gamma Ts HF => H_K_Prod Gamma Ts (allP Gamma Ts HF)
     | K_Sum Gamma Ts HF => H_K_Sum Gamma Ts (allP Gamma Ts HF)
     | K_Unit Gamma => H_K_Unit Gamma
     end
-  with has_type_mut2 Gamma t T (H : <[ Gamma |-- t \in T ]>) {struct H} : P_typing Gamma t T :=
-    match H in has_type Gamma t T return P_typing Gamma t T with
+  with typing_mut2 Gamma t T (H : <[ Gamma |-- t \in T ]>) {struct H} : P_typing Gamma t T :=
+    match H in typing Gamma t T return P_typing Gamma t T with
     | T_Var Gamma x T Hx => H_T_Var Gamma x T Hx
     | T_Abs Gamma GammaS T S1 t1 H1 Heq H2 =>
-        H_T_Abs Gamma GammaS T S1 t1 H1 (has_kind_mut2 _ _ _ H1) Heq H2 (has_type_mut2 _ _ _ H2)
+        H_T_Abs Gamma GammaS T S1 t1 H1 (kinding_mut2 _ _ _ H1) Heq H2 (typing_mut2 _ _ _ H2)
     | T_App Gamma t1 t2 T S1 S' H1 H2 Heq =>
-        H_T_App Gamma t1 t2 T S1 S' H1 (has_type_mut2 _ _ _ H1) H2 (has_type_mut2 _ _ _ H2) Heq
+        H_T_App Gamma t1 t2 T S1 S' H1 (typing_mut2 _ _ _ H1) H2 (typing_mut2 _ _ _ H2) Heq
     | T_TAbs Gamma GammaS K T t1 H1 Heq H2 =>
-        H_T_TAbs Gamma GammaS K T t1 H1 (wf_kind_mut2 _ _ H1) Heq H2 (has_type_mut2 _ _ _ H2)
+        H_T_TAbs Gamma GammaS K T t1 H1 (wf_kind_mut2 _ _ H1) Heq H2 (typing_mut2 _ _ _ H2)
     | T_TApp Gamma t1 K T S1 T' H1 H2 Heq =>
-        H_T_TApp Gamma t1 K T S1 T' H1 (has_type_mut2 _ _ _ H1) H2 (has_kind_mut2 _ _ _ H2) Heq
+        H_T_TApp Gamma t1 K T S1 T' H1 (typing_mut2 _ _ _ H1) H2 (kinding_mut2 _ _ _ H2) Heq
     | T_Conv Gamma t T S1 H1 Heq H2 =>
-        H_T_Conv Gamma t T S1 H1 (has_type_mut2 _ _ _ H1) Heq H2 (has_kind_mut2 _ _ _ H2)
+        H_T_Conv Gamma t T S1 H1 (typing_mut2 _ _ _ H1) Heq H2 (kinding_mut2 _ _ _ H2)
     | T_Tuple Gamma ts Ts HF =>
-        let fix allP ts Ts (HF : Forall2 (has_type Gamma) ts Ts) :
+        let fix allP ts Ts (HF : Forall2 (typing Gamma) ts Ts) :
             Forall2 (fun t T => <[ Gamma |-- t \in T ]> /\ P_typing Gamma t T) ts Ts :=
             match HF with
             | Forall2_nil _ => Forall2_nil _
             | @Forall2_cons _ _ _ t T ts' Ts' Ht HF' =>
-                Forall2_cons _ _ (conj Ht (has_type_mut2 _ _ _ Ht)) (allP ts' Ts' HF')
+                Forall2_cons _ _ (conj Ht (typing_mut2 _ _ _ Ht)) (allP ts' Ts' HF')
             end
         in H_T_Tuple Gamma ts Ts (allP ts Ts HF)
     | T_Proj Gamma i t1 Ts Ti H1 Hi =>
-        H_T_Proj Gamma i t1 Ts Ti H1 (has_type_mut2 _ _ _ H1) Hi
+        H_T_Proj Gamma i t1 Ts Ti H1 (typing_mut2 _ _ _ H1) Hi
     | T_Inj Gamma i t1 Ts Ti H1 Hi H2 =>
-        H_T_Inj Gamma i t1 Ts Ti H1 (has_type_mut2 _ _ _ H1) Hi H2 (has_kind_mut2 _ _ _ H2)
-    | T_Case Gamma t1 ts Ts S1 H1 HF H2 =>
-        let fix allP ts Ts
-            (HF : Forall2 (fun t Ti => <[ Gamma |-- t \in Ti -> S1 ]>) ts Ts) :
-            Forall2 (fun t Ti => <[ Gamma |-- t \in Ti -> S1 ]> /\ P_typing Gamma t <{{ Ti -> S1 }}>) ts Ts :=
-            match HF with
-            | Forall2_nil _ => Forall2_nil _
-            | @Forall2_cons _ _ _ t Ti ts' Ts' Ht HF' =>
-                Forall2_cons _ _ (conj Ht (has_type_mut2 _ _ _ Ht)) (allP ts' Ts' HF')
-            end
-        in H_T_Case Gamma t1 ts Ts S1 H1 (has_type_mut2 _ _ _ H1) (allP ts Ts HF)
-             H2 (has_kind_mut2 _ _ _ H2)
+        H_T_Inj Gamma i t1 Ts Ti H1 (typing_mut2 _ _ _ H1) Hi H2 (kinding_mut2 _ _ _ H2)
+    | T_Case Gamma GammaS t1 ts Ts S1 S' H1 HeqG H2 Hlen HF HeqS =>
+        H_T_Case Gamma GammaS t1 ts Ts S1 S' H1 (typing_mut2 _ _ _ H1) HeqG H2 (kinding_mut2 _ _ _ H2)
+          Hlen HF (fun i ti Ti Hti HTi => typing_mut2 _ _ _ (HF i ti Ti Hti HTi)) HeqS
     | T_Unit Gamma => H_T_Unit Gamma
     end.
 
-  Definition wf_kind_has_kind_has_type_mutind2 :
+  Definition wf_kind_kinding_typing_mutind2 :
     (forall Gamma K, <[| Gamma |-- K |]> -> P_wfki Gamma K) /\
     (forall Gamma T K, <[[ Gamma |-- T \in K ]]> -> P_kinding Gamma T K) /\
     (forall Gamma t T, <[ Gamma |-- t \in T ]> -> P_typing Gamma t T) :=
-    conj wf_kind_mut2 (conj has_kind_mut2 has_type_mut2).
-End wf_kind_has_kind_has_type_ind2.
+    conj wf_kind_mut2 (conj kinding_mut2 typing_mut2).
+End wf_kind_kinding_typing_ind2.
 
-(* nested induction principle for has_type alone (kinding premises carry no IHs) *)
-Section has_type_ind2.
+(* nested induction principle for typing alone (kinding premises carry no IHs) *)
+Section typing_ind2.
   Variable P : context -> Tm -> Ty -> Prop.
 
   Hypothesis H_Var : forall Gamma x T,
@@ -1008,53 +1012,52 @@ Section has_type_ind2.
     nth_error Ts i = Some Ti ->
     <[[ Gamma |-- Sum Ts \in * ]]> ->
     P Gamma (TmInj i t1) (TySum Ts).
-  Hypothesis H_Case : forall Gamma t1 ts Ts S,
+  Hypothesis H_Case : forall Gamma GammaS t1 ts Ts S S',
     <[ Gamma |-- t1 \in Sum Ts ]> -> P Gamma t1 (TySum Ts) ->
-    Forall2 (fun t Ti => <[ Gamma |-- t \in Ti -> S ]> /\ P Gamma t <{{ Ti -> S }}>) ts Ts ->
-    <[[ Gamma |-- S \in * ]]> ->
-    P Gamma (TmCase t1 ts) S.
+    GammaS = Gamma ,: Sum Ts ->
+    <[[ GammaS |-- S \in * ]]> ->
+    length ts = length Ts ->
+    (forall i ti Ti, nth_error ts i = Some ti -> nth_error Ts i = Some Ti ->
+     <[ Gamma |-- ti \in ||:Ti, {ty_inj_subst S i} ]>) ->
+    (forall i ti Ti, nth_error ts i = Some ti -> nth_error Ts i = Some Ti ->
+     P Gamma ti <{{ ||:Ti, {ty_inj_subst S i} }}>) ->
+    S' = ty_tm_betared S t1 ->
+    P Gamma (TmCase t1 ts) S'.
   Hypothesis H_Unit : forall Gamma,
     P Gamma TmUnit TyUnit.
 
-  Fixpoint has_type_ind2 Gamma t T (H : <[ Gamma |-- t \in T ]>) {struct H} : P Gamma t T :=
-    match H in has_type Gamma t T return P Gamma t T with
+  Fixpoint typing_ind2 Gamma t T (H : <[ Gamma |-- t \in T ]>) {struct H} : P Gamma t T :=
+    match H in typing Gamma t T return P Gamma t T with
     | T_Var Gamma x T H => H_Var Gamma x T H
     | T_Abs Gamma GammaS T S1 t1 HK Heq H =>
-        H_Abs Gamma GammaS T S1 t1 HK Heq H (has_type_ind2 _ _ _ H)
+        H_Abs Gamma GammaS T S1 t1 HK Heq H (typing_ind2 _ _ _ H)
     | T_App Gamma t1 t2 T S1 S' H1 H2 Heq =>
-        H_App Gamma t1 t2 T S1 S' H1 (has_type_ind2 _ _ _ H1) H2 (has_type_ind2 _ _ _ H2) Heq
+        H_App Gamma t1 t2 T S1 S' H1 (typing_ind2 _ _ _ H1) H2 (typing_ind2 _ _ _ H2) Heq
     | T_TAbs Gamma GammaS K T t1 HW Heq H =>
-        H_TAbs Gamma GammaS K T t1 HW Heq H (has_type_ind2 _ _ _ H)
+        H_TAbs Gamma GammaS K T t1 HW Heq H (typing_ind2 _ _ _ H)
     | T_TApp Gamma t1 K T S1 T' H1 H2 Heq =>
-        H_TApp Gamma t1 K T S1 T' H1 (has_type_ind2 _ _ _ H1) H2 Heq
+        H_TApp Gamma t1 K T S1 T' H1 (typing_ind2 _ _ _ H1) H2 Heq
     | T_Conv Gamma t T S1 H Heq HK =>
-        H_Conv Gamma t T S1 H (has_type_ind2 _ _ _ H) Heq HK
+        H_Conv Gamma t T S1 H (typing_ind2 _ _ _ H) Heq HK
     | T_Tuple Gamma ts Ts HF =>
-        let fix allP ts Ts (HF : Forall2 (has_type Gamma) ts Ts) :
+        let fix allP ts Ts (HF : Forall2 (typing Gamma) ts Ts) :
             Forall2 (fun t T => <[ Gamma |-- t \in T ]> /\ P Gamma t T) ts Ts :=
             match HF with
             | Forall2_nil _ => Forall2_nil _
             | @Forall2_cons _ _ _ t T ts' Ts' Ht HF' =>
-                Forall2_cons _ _ (conj Ht (has_type_ind2 _ _ _ Ht)) (allP ts' Ts' HF')
+                Forall2_cons _ _ (conj Ht (typing_ind2 _ _ _ Ht)) (allP ts' Ts' HF')
             end
         in H_Tuple Gamma ts Ts (allP ts Ts HF)
     | T_Proj Gamma i t1 Ts Ti H Hi =>
-        H_Proj Gamma i t1 Ts Ti H (has_type_ind2 _ _ _ H) Hi
+        H_Proj Gamma i t1 Ts Ti H (typing_ind2 _ _ _ H) Hi
     | T_Inj Gamma i t1 Ts Ti H Hi HK =>
-        H_Inj Gamma i t1 Ts Ti H (has_type_ind2 _ _ _ H) Hi HK
-    | T_Case Gamma t1 ts Ts S1 H HF HK =>
-        let fix allP ts Ts
-            (HF : Forall2 (fun t Ti => <[ Gamma |-- t \in Ti -> S1 ]>) ts Ts) :
-            Forall2 (fun t Ti => <[ Gamma |-- t \in Ti -> S1 ]> /\ P Gamma t <{{ Ti -> S1 }}>) ts Ts :=
-            match HF with
-            | Forall2_nil _ => Forall2_nil _
-            | @Forall2_cons _ _ _ t Ti ts' Ts' Ht HF' =>
-                Forall2_cons _ _ (conj Ht (has_type_ind2 _ _ _ Ht)) (allP ts' Ts' HF')
-            end
-        in H_Case Gamma t1 ts Ts S1 H (has_type_ind2 _ _ _ H) (allP ts Ts HF) HK
+        H_Inj Gamma i t1 Ts Ti H (typing_ind2 _ _ _ H) Hi HK
+    | T_Case Gamma GammaS t1 ts Ts S1 S' H HeqG HK Hlen HF HeqS =>
+        H_Case Gamma GammaS t1 ts Ts S1 S' H (typing_ind2 _ _ _ H) HeqG HK Hlen HF
+          (fun i ti Ti Hti HTi => typing_ind2 _ _ _ (HF i ti Ti Hti HTi)) HeqS
     | T_Unit Gamma => H_Unit Gamma
     end.
-End has_type_ind2.
+End typing_ind2.
 
 (* well-formed contexts: each declaration is checked in the context before it *)
 Inductive wf_ctx : context -> Prop :=

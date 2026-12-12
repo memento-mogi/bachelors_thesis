@@ -1,142 +1,85 @@
 From Stdlib Require Import List.
 From F Require Export Definitions.
+Require Import core unscoped.
 
 (* renaming/substitution *)
-Lemma ren_ty_beta_red : forall T1 S xi,
-  ren_ty xi (ty_beta_red T1 S) =
-  ty_beta_red (ren_ty (upRen_ty_ty xi) T1) (ren_ty xi S).
+Lemma ren_ty_beta_red : forall T S xi_Ty,
+  ren_Ty xi_Ty (ty_beta_red T S) =
+  ty_beta_red (ren_Ty (upRen_Ty_Ty xi_Ty) T) (ren_Ty xi_Ty S).
 Proof.
-  intros T1 S xi. unfold ty_beta_red.
-  rewrite substRen_ty, renSubst_ty.
-  apply ext_ty. intros x. destruct x; simpl; reflexivity.
+  intros T S xi_Ty. unfold ty_beta_red.
+  rewrite substRen_Ty, renSubst_Ty.
+  apply ext_Ty. intros x. destruct x; simpl; reflexivity.
 Qed.
 
-Lemma subst_ty_beta_red : forall T1 S sigma,
-  subst_ty sigma (ty_beta_red T1 S) =
-  ty_beta_red (subst_ty (up_ty_ty sigma) T1) (subst_ty sigma S).
+Lemma subst_ty_beta_red : forall T S sigma_Ty,
+  subst_Ty sigma_Ty (ty_beta_red T S) =
+  ty_beta_red (subst_Ty (up_Ty_Ty sigma_Ty) T) (subst_Ty sigma_Ty S).
 Proof.
-  intros T1 S sigma. unfold ty_beta_red.
-  rewrite substSubst_ty, substSubst_ty.
-  apply ext_ty. intros x. destruct x; asolve.
+  intros T S sigma_Ty. unfold ty_beta_red.
+  rewrite substSubst_Ty, substSubst_Ty.
+  apply ext_Ty. intros x. destruct x; asolve.
 Qed.
 
 (* renaming / substitution preserve typing *)
-Lemma renTm_typing : forall Gamma t T,
-  has_type Gamma t T ->
-  forall Gamma' xi,
+Lemma ren_typing : forall Gamma t T,
+  <[ Gamma |-- t \in T ]> ->
+  forall Gamma' xi_Ty xi_Tm,
   (forall x S, nth_error Gamma x = Some S ->
-                nth_error Gamma' (xi x) = Some S) ->
-  has_type Gamma' (ren_tm id xi t) T.
+               nth_error Gamma' (xi_Tm x) = Some (ren_Ty xi_Ty S)) ->
+  <[ Gamma' |-- {ren_Tm xi_Ty xi_Tm t} \in {ren_Ty xi_Ty T} ]>.
 Proof.
   intros Gamma t T H.
-  induction H; intros Gamma' xi Hxi; asolve.
+  induction H; intros Gamma' xi_Ty xi_Tm Hxi; simpl.
   - apply T_Var. apply Hxi. assumption.
-  - apply T_Abs. apply IHhas_type.
-    intros x S Hx. destruct x. 
-    + simpl in Hx. inversion Hx. reflexivity.
-    + simpl in Hx. apply Hxi. assumption.
-  - eapply T_App; eauto.
-  - apply T_TAbs.
-    rewrite extRen_tm with (zeta_ty := id) (zeta_tm := xi); dauto.
-    apply IHhas_type. intros x S Hx.
-    rewrite nth_error_map in *.
-    destruct (nth_error Gamma x) as [S'|] eqn:EqGx; try discriminate.
-    simpl in Hx. inversion Hx; subst.
-    rewrite Hxi with (S := S'); auto.
-  - subst T1'. eapply T_TApp; eauto.
-  - apply T_Unit.
-Qed.
-
-Lemma renTy_typing : forall Gamma t T,
-  has_type Gamma t T ->
-  forall Gamma' xi,
-  (forall x S, nth_error Gamma x = Some S ->
-                nth_error Gamma' x = Some (ren_ty xi S)) ->
-  has_type Gamma' (ren_tm xi id t) (ren_ty xi T).
-Proof.
-  intros Gamma t T H.
-  induction H; intros Gamma' xi HG; asolve.
-  - apply T_Var. apply HG. assumption.
-  - apply T_Abs.
-    rewrite extRen_tm with (zeta_ty := xi) (zeta_tm := id); dauto.
-    apply IHhas_type. intros x S Hx.
-    destruct x; simpl in *; auto.
-    inversion Hx; subst. reflexivity.
-  - eapply T_App; eauto.
-  - apply T_TAbs.
-    apply IHhas_type. intros x S Hx.
-    rewrite nth_error_map in *.
-    destruct (nth_error Gamma x) as [S'|] eqn:EqGx; try discriminate.
-    simpl in Hx. inversion Hx; subst.
-    rewrite HG with (S := S'); try assumption.
-    asolve.
+  - apply T_Abs. apply IHtyping.
+    intros [|x] S Hx; simpl in *.
+    + inversion Hx. reflexivity.
+    + apply Hxi. assumption.
+  - eapply T_App.
+    + apply IHtyping1. assumption.
+    + apply IHtyping2. assumption.
+  - apply T_TAbs. apply IHtyping.
+    intros x S Hx. rewrite nth_error_map in *.
+    destruct (nth_error Gamma x) as [S'|] eqn:EqG; try discriminate.
+    inversion Hx. unfold upRen_Ty_Tm. rewrite (Hxi x S' EqG). asolve.
   - subst T1'. eapply T_TApp.
-    + apply IHhas_type; assumption.
+    + apply IHtyping. assumption.
     + apply ren_ty_beta_red.
   - apply T_Unit.
 Qed.
 
 (* substitution lemma *)
-Lemma tmsubst_preserves_typing :
-  forall Gamma t T,
-  has_type Gamma t T ->
-  forall Gamma' sigma,
+Lemma subst_typing : forall Gamma t T,
+  <[ Gamma |-- t \in T ]> ->
+  forall Gamma' sigma_Ty sigma_Tm,
   (forall x S, nth_error Gamma x = Some S ->
-                has_type Gamma' (sigma x) S) ->
-  has_type Gamma' (subst_tm var_ty sigma t) T.
+               <[ Gamma' |-- {sigma_Tm x} \in {subst_Ty sigma_Ty S} ]>) ->
+  <[ Gamma' |-- {subst_Tm sigma_Ty sigma_Tm t} \in {subst_Ty sigma_Ty T} ]>.
 Proof.
   intros Gamma t T H.
-  induction H; intros Gamma' sigma Hsig; asolve.
-  - apply T_Abs. apply IHhas_type. intros x S Hx.
-    destruct x; simpl in *.
-    + inversion Hx; subst. apply T_Var. reflexivity.
-    + apply renTm_typing with (Gamma := Gamma').
+  induction H; intros Gamma' sigma_Ty sigma_Tm Hsig; simpl.
+  - apply Hsig. assumption.
+  - apply T_Abs.  unfold up_Tm_Ty. asolve. 
+    apply IHtyping. intros. destruct x; simpl in *.
+    + inversion H0. apply T_Var. reflexivity.
+    + replace (subst_Ty sigma_Ty S) with (ren_Ty id (subst_Ty sigma_Ty S)) by asolve.
+      eapply ren_typing.
       * apply Hsig. assumption.
-      * intros y S1 Hy. simpl. assumption.
-  - eapply T_App; eauto.
-  - apply T_TAbs.
-    erewrite ext_tm with (tau_ty := var_ty) (tau_tm := up_ty_tm sigma); dauto.
-    apply IHhas_type. intros x S Hx.
-    rewrite nth_error_map in Hx.
-    destruct (nth_error Gamma x) as [S'|] eqn:EqGx; try discriminate.
-    simpl in Hx. inversion Hx; subst S.
-    asolve. eapply renTy_typing.
+      * intros y U Hy. asolve.
+  - eapply T_App.
+    + apply IHtyping1. assumption.
+    + apply IHtyping2. assumption.
+  - apply T_TAbs. apply IHtyping.
+    intros x S Hx. rewrite nth_error_map in Hx.
+    destruct (nth_error Gamma x) as [S'|] eqn:EqG; try discriminate.
+    inversion Hx.
+    replace (subst_Ty (up_Ty_Ty sigma_Ty) (ren_Ty Datatypes.S S')) with (ren_Ty Datatypes.S (subst_Ty sigma_Ty S')) by asolve.
+    eapply ren_typing.
     + apply Hsig. eassumption.
-    + intros y S1 Hy. rewrite nth_error_map. rewrite Hy. reflexivity.
-  - subst T1'. eapply T_TApp; eauto.
-  - apply T_Unit.
-Qed.
-
-Lemma tysubst_preserves_typing :
-  forall Gamma t T,
-  has_type Gamma t T ->
-  forall Gamma' sigma,
-  (forall x S, nth_error Gamma x = Some S ->
-                nth_error Gamma' x = Some (subst_ty sigma S)) ->
-  has_type Gamma' (subst_tm sigma var_tm t) (subst_ty sigma T).
-Proof.
-  intros Gamma t T H.
-  induction H; intros Gamma' sigma HG; asolve.
-  - apply T_Var. apply HG. assumption.
-  - apply T_Abs.
-    erewrite ext_tm with (tau_ty := sigma) (tau_tm := var_tm);
-      [ | (intros x; apply rinstId'_ty) | dauto ].
-    apply IHhas_type. intros x S Hx.
-    destruct x; simpl in Hx; inversion Hx.
-    + reflexivity.
-    + simpl. apply HG. assumption.
-  - eapply T_App; eauto.
-  - apply T_TAbs.
-    erewrite ext_tm with (tau_ty := up_ty_ty sigma) (tau_tm := var_tm);
-    dauto.
-    apply IHhas_type. intros x S Hx.
-    rewrite nth_error_map in Hx.
-    destruct (nth_error Gamma x) as [S'|] eqn:EqGx; try discriminate.
-    simpl in Hx. inversion Hx; subst.
-    rewrite nth_error_map. rewrite HG with (S := S'); try assumption.
-    asolve.
+    + intros y U Hy. rewrite nth_error_map. change (id y) with y. rewrite Hy. reflexivity.
   - subst T1'. eapply T_TApp.
-    + apply IHhas_type; assumption.
+    + apply IHtyping. assumption.
     + apply subst_ty_beta_red.
   - apply T_Unit.
 Qed.
@@ -144,82 +87,82 @@ Qed.
 (* preservation *)
 Theorem preservation :
   forall Gamma t T,
-  has_type Gamma t T ->
+  <[ Gamma |-- t \in T ]> ->
   forall t',
   t --> t' ->
-  has_type Gamma t' T.
+  <[ Gamma |-- t' \in T ]>.
 Proof.
   intros Gamma t T H.
-  induction H; intros t' Hstep; try (inversion Hstep; fail).
+  induction H; intros t' Hstep.
+  - inversion Hstep.
+  - inversion Hstep.
   - inversion Hstep; subst.
     + unfold tm_tm_betared.
       inversion H; subst.
-      apply tmsubst_preserves_typing with (Gamma := T1 :: Gamma).
+      rewrite <- (instId'_Ty T2).
+      eapply subst_typing.
+      * eassumption.
+      * intros [|x] S Hx; simpl in *.
+        { inversion Hx; subst. rewrite instId'_Ty. assumption. }
+        { rewrite instId'_Ty. apply T_Var. assumption. }
+    + eapply T_App.
+      * apply IHtyping1. assumption.
       * assumption.
-      * intros x S Hx. destruct x; simpl in *.
-        { inversion Hx; subst. assumption. }
-        { apply T_Var. assumption. }
-    + eapply T_App; eauto.
-    + eapply T_App; eauto.
+    + eapply T_App.
+      * eassumption.
+      * apply IHtyping2. assumption.
+  - inversion Hstep.
   - inversion Hstep; subst.
     + unfold tm_ty_betared.
       inversion H; subst.
-      apply tysubst_preserves_typing with (Gamma := map (ren_ty Datatypes.S) Gamma).
-      * assumption.
+      eapply subst_typing.
+      * eassumption.
       * intros x S1 Hx. rewrite nth_error_map in Hx.
         destruct (nth_error Gamma x) as [S'|] eqn:EqGx; try discriminate.
-        simpl in Hx. inversion Hx; subst.
-        asimpl. reflexivity.
-    + eapply T_TApp; eauto.
+        inversion Hx. asolve. apply T_Var. assumption.
+    + eapply T_TApp.
+      * apply IHtyping. assumption.
+      * reflexivity.
+  - inversion Hstep.
 Qed.
 
 (* canonical forms *)
-Lemma canonical_forms_arr :
-  forall t T1 T2,
-  has_type nil t (TyArrow T1 T2) ->
-  value t ->
-  exists t1, t = TmAbs T1 t1.
+Lemma typing_canonical_forms_agree :
+  forall Gamma t T f1 f2,
+  <[ Gamma |-- t \in T ]> ->
+  ty_form_of_term t = Some f1 ->
+  ty_form_of_type T = Some f2 ->
+  f1 = f2.
 Proof.
-  intros t T1 T2 Hty Hval.
-  destruct Hval as [T t1 | t1 | ]; inversion Hty; subst.
-  exists t1. reflexivity.
-Qed.
-
-Lemma canonical_forms_forall :
-  forall t T1,
-  has_type nil t (TyForall T1) ->
-  value t ->
-  exists t1, t = TmTAbs t1.
-Proof.
-  intros t T1 Hty Hval.
-  destruct Hval as [T t1 | t1 | ]; inversion Hty; subst.
-  exists t1. reflexivity.
+  intros Gamma t T f1 f2 H Ht HT.
+  destruct H; simpl in *; try discriminate;
+  inversion Ht; inversion HT; reflexivity.
 Qed.
 
 (* progress *)
 Theorem progress :
   forall t T,
-  has_type nil t T ->
+  <[ nil |-- t \in T ]> ->
   value t \/ exists t', t --> t'.
 Proof.
   intros t T H.
-  remember (@nil ty) as Gamma eqn:HGamma.
+  remember (@nil Ty) as Gamma eqn:HGamma.
   induction H; subst Gamma.
   - destruct x; discriminate H.
   - left. apply V_Abs.
   - right.
-    destruct (IHhas_type1 eq_refl) as [Hv1 | [t1' Hs1]].
-    + destruct (IHhas_type2 eq_refl) as [Hv2 | [t2' Hs2]].
-      * apply canonical_forms_arr in H; try assumption.
-        destruct H as [t1' H]. subst t1. 
-        eexists. apply ST_AppAbs; assumption.
+    destruct (IHtyping1 eq_refl) as [Hv1 | [t1' Hs1]].
+    + destruct (IHtyping2 eq_refl) as [Hv2 | [t2' Hs2]].
+      * destruct Hv1;
+        try discriminate (typing_canonical_forms_agree _ _ _ _ _ H eq_refl eq_refl).
+        eexists. apply ST_AppAbs. assumption.
       * eexists. apply ST_App2; eassumption.
     + eexists. apply ST_App1; eapply Hs1.
   - left. apply V_TAbs.
   - right.
-    destruct (IHhas_type eq_refl) as [Hv | [t1' Hs]].
-    + apply canonical_forms_forall in H; try assumption.
-      destruct H as [t1' H]. subst t1. 
+    destruct (IHtyping eq_refl) as [Hv | [t1' Hs]].
+    + destruct Hv;
+      try discriminate (typing_canonical_forms_agree _ _ _ _ _ H eq_refl eq_refl).
       eexists. apply ST_TAppAbs.
     + eexists. apply ST_TApp. eassumption.
   - left. apply V_Unit.

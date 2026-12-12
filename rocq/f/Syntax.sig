@@ -1,12 +1,12 @@
-ty : Type
-tm : Type
+Ty(TyVar) : Type
+Tm(TmVar) : Type
 
-TyArrow : ty -> ty -> ty
-TyForall : (bind ty in ty) -> ty
-TyUnit : ty
+TyArrow : Ty -> Ty -> Ty
+TyForall : (bind Ty in Ty) -> Ty
+TyUnit : Ty
 
-TmApp : tm -> tm -> tm
-TmTApp : tm -> ty -> tm
-TmAbs : ty -> (bind tm in tm) -> tm
-TmTAbs : (bind ty in tm) -> tm
-TmUnit : tm
+TmAbs : Ty -> (bind Tm in Tm) -> Tm
+TmApp : Tm -> Tm -> Tm
+TmTAbs : (bind Ty in Tm) -> Tm
+TmTApp : Tm -> Ty -> Tm
+TmUnit : Tm

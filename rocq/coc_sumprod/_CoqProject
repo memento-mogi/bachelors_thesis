@@ -1,6 +1,7 @@
 -R . CoCSumProd
 -R ../common Common
 ../common/ListLemmas.v
+../common/RelationLemmas.v
 ./core.v
 ./unscoped.v
 ./syntax.v

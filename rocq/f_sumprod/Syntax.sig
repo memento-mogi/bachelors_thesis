@@ -1,20 +1,20 @@
-ty : Type
-tm : Type
+Ty(TyVar) : Type
+Tm(TmVar) : Type
 list : Functor
 nat : Type
 
-TyArrow : ty -> ty -> ty
-TyForall : (bind ty in ty) -> ty
-TyProd : "list" (ty) -> ty
-TySum : "list" (ty) -> ty
-TyUnit : ty
+TyArrow : Ty -> Ty -> Ty
+TyForall : (bind Ty in Ty) -> Ty
+TyProd : "list" (Ty) -> Ty
+TySum : "list" (Ty) -> Ty
+TyUnit : Ty
 
-TmAbs : ty -> (bind tm in tm) -> tm
-TmApp : tm -> tm -> tm
-TmTAbs : (bind ty in tm) -> tm
-TmTApp : tm -> ty -> tm
-TmTuple : "list" (tm) -> tm
-TmProj : nat -> tm -> tm
-TmInj: nat -> tm -> tm
-TmCase : tm -> "list" (tm) -> tm 
-TmUnit : tm
+TmAbs : Ty -> (bind Tm in Tm) -> Tm
+TmApp : Tm -> Tm -> Tm
+TmTAbs : (bind Ty in Tm) -> Tm
+TmTApp : Tm -> Ty -> Tm
+TmTuple : "list" (Tm) -> Tm
+TmProj : nat -> Tm -> Tm
+TmInj: nat -> Tm -> Tm
+TmCase : Tm -> "list" (Tm) -> Tm 
+TmUnit : Tm

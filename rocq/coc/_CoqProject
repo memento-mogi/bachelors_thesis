@@ -1,4 +1,6 @@
 -R . CoC
+-R ../common Common
+../common/RelationLemmas.v
 ./core.v
 ./unscoped.v
 ./syntax.v

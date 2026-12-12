@@ -11,7 +11,6 @@ TyFun : Ty -> Ty -> Ty
 TyForall : Ki -> (bind Ty in Ty) -> Ty
 TyUnit : Ty
 
-
 TmAbs : Ty -> (bind Tm in Tm) -> Tm
 TmApp : Tm -> Tm -> Tm
 TmTAbs : Ki -> (bind Ty in Tm) -> Tm

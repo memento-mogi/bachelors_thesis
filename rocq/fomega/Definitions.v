@@ -1,15 +1,13 @@
-From Stdlib Require Import List.
-From Fomega Require Export Maps Syntax.
+From Stdlib Require Import List Relations.
+From Fomega Require Export Syntax.
+Require Import core unscoped.
 
 Declare Scope fomega_scope.
 Open Scope fomega_scope.
-Notation "n =? m" := (Nat.eqb n m) : fomega_scope.
 
 Declare Custom Entry fomega_ki.
 Declare Custom Entry fomega_ty.
 Declare Custom Entry fomega_tm.
-Declare Custom Entry fomega_tysubst.
-Declare Custom Entry fomega_tmsubst.
 
 (* Kinds *)
 Notation "<{| K |}>" := K (K custom fomega_ki at level 99) : fomega_scope.
@@ -47,191 +45,208 @@ Notation "'unit'" := TmUnit (in custom fomega_tm at level 0) : fomega_scope.
 Coercion TyVar : nat >-> Ty.
 Coercion TmVar : nat >-> Tm.
 
-Definition sigma_tm_empty : nat -> Tm := fun n => TmVar n.
-Definition sigma_tm_one (x: nat) (s: Tm) : nat -> Tm :=
-  fun n => if n=?x then s else TmVar n.
-Definition sigma_ty_empty : nat -> Ty := fun n => TyVar n.
-Definition sigma_ty_one (X: nat) (S: Ty) : nat -> Ty :=
-  fun n => if n=?X then S else n.
-
-Notation "'(' x '\->' s ')'" := (sigma_tm_one x s) (in custom fomega_tmsubst).
-Notation "'(' X '\->' S ')'" := (sigma_ty_one X S) (in custom fomega_tysubst).
-Notation "'[[' X ':=' S ']]' T" := (subst_Ty (sigma_ty_one X S) T)
-    (in custom fomega_ty at level 5, T custom fomega_ty at next level, right associativity).
-Notation "'[' x ':=' s ']' t" := (subst_Tm sigma_ty_empty (sigma_tm_one x s) t)
-    (in custom fomega_tm at level 10, t custom fomega_tm at next level, right associativity).
-Notation "'[[' X ':=' S ']]' t" := (subst_Tm (sigma_ty_one X S) sigma_tm_empty t)
-    (in custom fomega_tm at level 5, t custom fomega_tm at next level, right associativity).
-
-Definition shift_Tm_Tm t := ren_Tm id S t.
-Definition shift_Ty_Tm t := ren_Tm S id t.
-Definition shift_Ty T := ren_Ty S T.
-
 Reserved Notation "t '-->' t'" (at level 40).
 
 Inductive value : Tm -> Prop :=
   | v_abs : forall T t1,
-      value <{\:T, t1}>
+      value <{ \:T, t1 }>
   | v_tyabs : forall K t1,
-      value <{\::K , t1}>
+      value <{ \::K , t1 }>
   | v_unit :
-      value <{unit}>
+      value <{ unit }>
 .
 
-Definition tm_tm_betared t v := 
-  ren_Tm id Nat.pred (
-    subst_Tm sigma_ty_empty (sigma_tm_one 0 (ren_Tm id S v)) t
-  ).
+Definition tm_tm_betared (t v : Tm) : Tm :=
+  subst_Tm TyVar (scons v TmVar) t.
 
-Definition tm_ty_betared t T :=
-  ren_Tm Nat.pred id (
-    subst_Tm (sigma_ty_one 0 (ren_Ty S T)) sigma_tm_empty t
-  ).
+Definition tm_ty_betared (t : Tm) (T : Ty) : Tm :=
+  subst_Tm (scons T TyVar) TmVar t.
 
-Inductive step : Tm -> Tm -> Prop :=
+Inductive eval : Tm -> Tm -> Prop :=
   | ST_AppAbs : forall T t v,
          value v ->
-         <{(\:T, t) v}> --> tm_tm_betared t v
+         <{ (\:T, t) v }> --> tm_tm_betared t v
   | ST_App1 : forall t1 t1' t2,
          t1 --> t1' ->
-         <{t1 t2}> --> <{t1' t2}>
+         <{ t1 t2 }> --> <{ t1' t2 }>
   | ST_App2 : forall v1 t2 t2',
          value v1 ->
          t2 --> t2' ->
-         <{v1 t2}> --> <{v1  t2'}>
+         <{ v1 t2 }> --> <{ v1  t2' }>
   | ST_TAppAbs : forall K t1 T,
-      <{(\::K, t1) [T]}> --> tm_ty_betared t1 T
+      <{ (\::K, t1) [T] }> --> tm_ty_betared t1 T
   | ST_TApp : forall t1 t1' T,
          t1 --> t1' ->
-         <{t1[T]}> --> <{t1'[T]}>
+         <{ t1[T] }> --> <{ t1'[T] }>
 
-where "t '-->' t'" := (step t t').
+where "t '-->' t'" := (eval t t').
 
-Definition tm_context := list Ty.
-Definition ty_context := list Ki.
+Inductive decl : Type :=
+  | DTy (K : Ki)
+  | DTm (T : Ty).
 
-Reserved Notation "<[[ Delta '|--' T '\in' K ]]>" (at level 0, Delta at level 99, T custom fomega_ty, K custom fomega_ki).
+Definition context := list decl.
 
-Inductive has_kind : ty_context -> Ty -> Ki -> Prop :=
-  | K_TVar : forall Delta X K1,
-      nth_error Delta X = Some K1 ->
-      <[[ Delta |-- X \in K1 ]]>
-  | K_Abs : forall Delta T1 K1 K2,
-      <[[ K1 :: Delta |-- T1 \in K2 ]]> ->
-      <[[ Delta |-- \::K1, T1 \in K1 ~> K2 ]]>
-  | K_App : forall Delta T1 T2 K1 K2,
-      <[[ Delta |-- T1 \in K2 ~> K1 ]]> ->
-      <[[ Delta |-- T2 \in K2 ]]> ->
-      <[[ Delta |-- T1 T2 \in K1 ]]>
-  | K_Arr : forall Delta T1 T2,
-      <[[ Delta |-- T1 \in * ]]> ->
-      <[[ Delta |-- T2 \in * ]]> ->
-      <[[ Delta |-- T1 -> T2 \in * ]]>
-  | K_All : forall Delta T1 K1,
-      <[[ K1 :: Delta |-- T1 \in * ]]> ->
-      <[[ Delta |-- -/::K1, T1 \in * ]]>
-  | K_Unit : forall Delta,
-      <[[ Delta |-- Unit \in * ]]>
-    where "<[[ Delta '|--' T '\in' K ]]>" := (has_kind Delta T K) : fomega_scope.
+Definition tyshift_decl (d : decl) : decl :=
+  match d with
+  | DTy K => DTy K
+  | DTm T => DTm (ren_Ty Datatypes.S T)
+  end.
 
-Definition ty_ty_betared T1 T2 :=
-  ren_Ty Nat.pred (
-    subst_Ty (sigma_ty_one 0 (ren_Ty S T2)) T1
-  ).
+(* looking up a term variable *)
+Fixpoint tm_lookup (G : context) (x : nat) : option Ty :=
+  match G with
+  | nil => None
+  | DTm T :: G' =>
+      match x with
+      | 0 => Some T
+      | Datatypes.S x' => tm_lookup G' x'
+      end
+  | DTy _ :: G' => tm_lookup G' x
+  end.
 
-Reserved Notation "T1 ==> T2" (at level 97).
+(* looking up a type variable *)
+Fixpoint ty_lookup (G : context) (X : nat) : option Ki :=
+  match G with
+  | nil => None
+  | DTy K :: G' =>
+      match X with
+      | 0 => Some K
+      | Datatypes.S X' => ty_lookup G' X'
+      end
+  | DTm _ :: G' => ty_lookup G' X
+  end.
 
-Inductive type_value : Ty -> Prop :=
-  | TV_Abs : forall K T1,
-      type_value T1 ->
-      type_value <{{\::K, T1}}>
-  | TV_Arr : forall T1 T2,
-      type_value T1 ->
-      type_value T2 ->
-      type_value <{{T1 -> T2}}>
-  | TV_All : forall K T1,
-      type_value T1 -> 
-      type_value <{{-/::K, T1}}>
-  | TV_Unit :
-      type_value <{{Unit}}>
-.
+Definition push_tm (T : Ty) (G : context) : context :=
+  DTm T :: G.
 
-Inductive type_eval_step : Ty -> Ty -> Prop :=
+Definition push_ty (K : Ki) (G : context) : context :=
+  DTy K :: map tyshift_decl G.
+
+Notation "G ',:' T" := (push_tm T G)
+  (at level 50, left associativity, T custom fomega_ty at level 49, format "G  ,:  T") : fomega_scope.
+Notation "G ',::' K" := (push_ty K G)
+  (at level 50, left associativity, K custom fomega_ki at level 99, format "G  ,::  K") : fomega_scope.
+
+Reserved Notation "<[[ Gamma '|--' T '\in' K ]]>" (at level 0, Gamma at level 99, T custom fomega_ty, K custom fomega_ki).
+
+Inductive kinding : context -> Ty -> Ki -> Prop :=
+  | K_TVar : forall Gamma X K1,
+      ty_lookup Gamma X = Some K1 ->
+      <[[ Gamma |-- X \in K1 ]]>
+  | K_Abs : forall Gamma T1 K1 K2,
+      <[[ Gamma ,:: K1 |-- T1 \in K2 ]]> ->
+      <[[ Gamma |-- \::K1, T1 \in K1 ~> K2 ]]>
+  | K_App : forall Gamma T1 T2 K1 K2,
+      <[[ Gamma |-- T1 \in K2 ~> K1 ]]> ->
+      <[[ Gamma |-- T2 \in K2 ]]> ->
+      <[[ Gamma |-- T1 T2 \in K1 ]]>
+  | K_Arr : forall Gamma T1 T2,
+      <[[ Gamma |-- T1 \in * ]]> ->
+      <[[ Gamma |-- T2 \in * ]]> ->
+      <[[ Gamma |-- T1 -> T2 \in * ]]>
+  | K_All : forall Gamma T1 K1,
+      <[[ Gamma ,:: K1 |-- T1 \in * ]]> ->
+      <[[ Gamma |-- -/::K1, T1 \in * ]]>
+  | K_Unit : forall Gamma,
+      <[[ Gamma |-- Unit \in * ]]>
+    where "<[[ Gamma '|--' T '\in' K ]]>" := (kinding Gamma T K) : fomega_scope.
+
+Definition ty_ty_betared (T1 T2 : Ty) : Ty :=
+  subst_Ty (scons T2 TyVar) T1.
+
+Reserved Notation "T ==> T'" (at level 97).
+
+Inductive type_par : Ty -> Ty -> Prop :=
   | TST_Var : forall (X : nat),
-      <{{X}}> ==> <{{X}}>
+      <{{ X }}> ==> <{{ X }}>
   | TST_Unit :
-      <{{Unit}}> ==> <{{Unit}}>
-  | TST_Abs : forall K1 T1 S1,
-      T1 ==> S1 ->
-      <{{\::K1, T1}}> ==> <{{\::K1, S1}}>
-  | TST_App : forall T1 S1 T2 S2,
-      T1 ==> S1 ->
-      T2 ==> S2 ->
-      <{{T1 T2}}> ==> <{{S1 S2}}>
-  | TST_Red : forall K T1 S1 T2 S2 S,
-      T1 ==> S1 ->
-      T2 ==> S2 ->
-      S = ty_ty_betared S1 S2 ->
-      <{{(\::K, T1) T2}}> ==> S
-  | TST_Arr : forall T1 S1 T2 S2,
-      T1 ==> S1 ->
-      T2 ==> S2 ->
-      <{{T1 -> T2}}> ==> <{{S1 -> S2}}>
-  | TST_All : forall K1 T1 S1,
-      T1 ==> S1 ->
-      <{{-/::K1, T1}}> ==> <{{-/::K1, S1}}>
-where " T1 ==> T2 " := (type_eval_step T1 T2) : fomega_scope.
+      <{{ Unit }}> ==> <{{ Unit }}>
+  | TST_Abs : forall K1 T2 T2',
+      T2 ==> T2' ->
+      <{{ \::K1, T2 }}> ==> <{{ \::K1, T2' }}>
+  | TST_App : forall T1 T1' T2 T2',
+      T1 ==> T1' ->
+      T2 ==> T2' ->
+      <{{ T1 T2 }}> ==> <{{ T1' T2' }}>
+  | TST_Red : forall K T1 T1' T2 T2' S,
+      T1 ==> T1' ->
+      T2 ==> T2' ->
+      S = ty_ty_betared T1' T2' ->
+      <{{ (\::K, T1) T2 }}> ==> S
+  | TST_Arr : forall T1 T1' T2 T2',
+      T1 ==> T1' ->
+      T2 ==> T2' ->
+      <{{ T1 -> T2 }}> ==> <{{ T1' -> T2' }}>
+  | TST_All : forall K1 T2 T2',
+      T2 ==> T2' ->
+      <{{ -/::K1, T2 }}> ==> <{{ -/::K1, T2' }}>
+where " T ==> T' " := (type_par T T') : fomega_scope.
 
-Definition type_eval_step_lr T1 T2 := (type_eval_step T1 T2 \/ type_eval_step T2 T1).
+(* multi-step parallel reduction *)
+Notation "T ==>* T'" := (clos_refl_trans_1n Ty type_par T T') (at level 97) : fomega_scope.
 
-Notation "T1 <=> T2" := (type_eval_step_lr T1 T2) (at level 98) : fomega_scope.
-
-Inductive multi {X: Type} (R: X -> X -> Prop) : X -> X -> Prop :=
-  | multi_refl : forall (T : X), multi R T T
-  | multi_step : forall (T1 T2 T3 : X),
-        R T1 T2 ->
-        multi R T2 T3 ->
-        multi R T1 T3.
-
-Definition type_eq T1 T2 := multi type_eval_step_lr T1 T2.
+Definition type_eq T1 T2 := clos_refl_sym_trans_1n Ty type_par T1 T2.
 
 Notation "T1 === T2" := (type_eq T1 T2) (at level 99).
 
-Reserved Notation "<[ Delta '|' Gamma '|--' t '\in' T ]>" (at level 0, Delta at level 99, Gamma at level 99, t custom fomega_tm, T custom fomega_ty).
+(* outermost type constructor *)
+Inductive ty_form : Type :=
+  | FFun
+  | FAll (K : Ki)
+  | FUnit.
 
-Inductive has_type : ty_context -> tm_context -> Tm -> Ty -> Prop :=
-  | T_Var : forall Delta Gamma x T1,
-      nth_error Gamma x = Some T1 ->
-      <[ Delta | Gamma |-- x \in T1 ]>
-  | T_Abs : forall Delta Gamma T1 T2 t1,
-      <[[ Delta |-- T1 \in * ]]> ->
-      <[ Delta | T1 :: Gamma |-- t1 \in T2 ]> ->
-      <[ Delta | Gamma |-- \:T1, t1 \in T1 -> T2 ]>
-  | T_App : forall Delta Gamma t1 t2 T1 T2,
-      <[ Delta | Gamma |-- t1 \in T1 -> T2 ]> ->
-      <[ Delta | Gamma |-- t2 \in T1 ]> ->
-      <[ Delta | Gamma |-- t1 t2 \in T2 ]>
-  | T_TAbs : forall Delta Gamma GammaS t1 K T1,
-      <[ K :: Delta | GammaS |-- t1 \in T1 ]> ->
-      GammaS = map (ren_Ty S) Gamma ->
-      <[ Delta | Gamma |-- \::K, t1 \in -/::K, T1 ]>
-  | T_TApp : forall Delta Gamma t1 K T1 S T1', 
-      <[ Delta | Gamma |-- t1 \in -/::K, T1 ]> ->
+Definition ty_form_of_type (T : Ty) : option ty_form :=
+  match T with
+  | <{{ _ -> _ }}> => Some FFun
+  | <{{ -/::K, _ }}> => Some (FAll K)
+  | <{{ Unit }}> => Some FUnit
+  | _ => None
+  end.
+
+Definition ty_form_of_term (t : Tm) : option ty_form :=
+  match t with
+  | <{ \:_, _ }> => Some FFun
+  | <{ \::K, _ }> => Some (FAll K)
+  | <{ unit }> => Some FUnit
+  | _ => None
+  end.
+
+Reserved Notation "<[ Gamma '|--' t '\in' T ]>" (at level 0, Gamma at level 99, t custom fomega_tm, T custom fomega_ty).
+
+Inductive typing : context -> Tm -> Ty -> Prop :=
+  | T_Var : forall Gamma x T1,
+      tm_lookup Gamma x = Some T1 ->
+      <[ Gamma |-- x \in T1 ]>
+  | T_Abs : forall Gamma T1 T2 t1,
+      <[[ Gamma |-- T1 \in * ]]> ->
+      <[ Gamma ,: T1 |-- t1 \in T2 ]> ->
+      <[ Gamma |-- \:T1, t1 \in T1 -> T2 ]>
+  | T_App : forall Gamma t1 t2 T1 T2,
+      <[ Gamma |-- t1 \in T1 -> T2 ]> ->
+      <[ Gamma |-- t2 \in T1 ]> ->
+      <[ Gamma |-- t1 t2 \in T2 ]>
+  | T_TAbs : forall Gamma GammaS t1 K T1,
+      <[ GammaS |-- t1 \in T1 ]> ->
+      GammaS = Gamma ,:: K ->
+      <[ Gamma |-- \::K, t1 \in -/::K, T1 ]>
+  | T_TApp : forall Gamma t1 K T1 S T1', 
+      <[ Gamma |-- t1 \in -/::K, T1 ]> ->
       T1' = ty_ty_betared T1 S ->
-      <[[ Delta |-- S \in K ]]> ->
-      <[ Delta | Gamma |-- t1 [S] \in T1' ]>
-  | T_Conv : forall Delta Gamma t T1 T2,
-      <[ Delta | Gamma |-- t \in T1 ]> ->
+      <[[ Gamma |-- S \in K ]]> ->
+      <[ Gamma |-- t1 [S] \in T1' ]>
+  | T_Conv : forall Gamma t T1 T2,
+      <[ Gamma |-- t \in T1 ]> ->
       T1 === T2 ->
-      <[[ Delta |-- T2 \in * ]]> ->
-      <[ Delta | Gamma |-- t \in T2 ]>
-  | T_Unit : forall Delta Gamma,
-      <[ Delta | Gamma |-- unit \in Unit ]>
+      <[[ Gamma |-- T2 \in * ]]> ->
+      <[ Gamma |-- t \in T2 ]>
+  | T_Unit : forall Gamma,
+      <[ Gamma |-- unit \in Unit ]>
 
-    where "<[ Delta '|' Gamma '|--' t '\in' T ]>" := (has_type Delta Gamma t T) : fomega_scope.
+    where "<[ Gamma '|--' t '\in' T ]>" := (typing Gamma t T) : fomega_scope.
 
-Definition wf (Delta: ty_context) (Gamma: tm_context) :=
-  forall x T, nth_error Gamma x = Some T -> <[[ Delta |-- T \in * ]]>.
+Definition wf (Gamma : context) :=
+  forall x T, tm_lookup Gamma x = Some T -> <[[ Gamma |-- T \in * ]]>.
 
 Ltac aunfold := unfold core.funcomp, unscoped.scons, unscoped.shift, unscoped.id.
 Ltac asolve := simpl; asimpl; aunfold; simpl; try auto.

@@ -5,34 +5,34 @@ Require Import Setoid Morphisms Relation_Definitions.
 
 Module Core.
 
-Inductive ty : Type :=
-  | var_ty : nat -> ty
-  | TyArrow : ty -> ty -> ty
-  | TyForall : ty -> ty
-  | TyProd : list (ty) -> ty
-  | TySum : list (ty) -> ty
-  | TyUnit : ty.
+Inductive Ty : Type :=
+  | TyVar : nat -> Ty
+  | TyArrow : Ty -> Ty -> Ty
+  | TyForall : Ty -> Ty
+  | TyProd : list (Ty) -> Ty
+  | TySum : list (Ty) -> Ty
+  | TyUnit : Ty.
 
-Lemma congr_TyArrow {s0 : ty} {s1 : ty} {t0 : ty} {t1 : ty} (H0 : s0 = t0)
+Lemma congr_TyArrow {s0 : Ty} {s1 : Ty} {t0 : Ty} {t1 : Ty} (H0 : s0 = t0)
   (H1 : s1 = t1) : TyArrow s0 s1 = TyArrow t0 t1.
 Proof.
 exact (eq_trans (eq_trans eq_refl (ap (fun x => TyArrow x s1) H0))
          (ap (fun x => TyArrow t0 x) H1)).
 Qed.
 
-Lemma congr_TyForall {s0 : ty} {t0 : ty} (H0 : s0 = t0) :
+Lemma congr_TyForall {s0 : Ty} {t0 : Ty} (H0 : s0 = t0) :
   TyForall s0 = TyForall t0.
 Proof.
 exact (eq_trans eq_refl (ap (fun x => TyForall x) H0)).
 Qed.
 
-Lemma congr_TyProd {s0 : list (ty)} {t0 : list (ty)} (H0 : s0 = t0) :
+Lemma congr_TyProd {s0 : list (Ty)} {t0 : list (Ty)} (H0 : s0 = t0) :
   TyProd s0 = TyProd t0.
 Proof.
 exact (eq_trans eq_refl (ap (fun x => TyProd x) H0)).
 Qed.
 
-Lemma congr_TySum {s0 : list (ty)} {t0 : list (ty)} (H0 : s0 = t0) :
+Lemma congr_TySum {s0 : list (Ty)} {t0 : list (Ty)} (H0 : s0 = t0) :
   TySum s0 = TySum t0.
 Proof.
 exact (eq_trans eq_refl (ap (fun x => TySum x) H0)).
@@ -43,64 +43,64 @@ Proof.
 exact (eq_refl).
 Qed.
 
-Lemma upRen_ty_ty (xi : nat -> nat) : nat -> nat.
+Lemma upRen_Ty_Ty (xi : nat -> nat) : nat -> nat.
 Proof.
 exact (up_ren xi).
 Defined.
 
-Fixpoint ren_ty (xi_ty : nat -> nat) (s : ty) {struct s} : ty :=
+Fixpoint ren_Ty (xi_Ty : nat -> nat) (s : Ty) {struct s} : Ty :=
   match s with
-  | var_ty s0 => var_ty (xi_ty s0)
-  | TyArrow s0 s1 => TyArrow (ren_ty xi_ty s0) (ren_ty xi_ty s1)
-  | TyForall s0 => TyForall (ren_ty (upRen_ty_ty xi_ty) s0)
-  | TyProd s0 => TyProd (list_map (ren_ty xi_ty) s0)
-  | TySum s0 => TySum (list_map (ren_ty xi_ty) s0)
+  | TyVar s0 => TyVar (xi_Ty s0)
+  | TyArrow s0 s1 => TyArrow (ren_Ty xi_Ty s0) (ren_Ty xi_Ty s1)
+  | TyForall s0 => TyForall (ren_Ty (upRen_Ty_Ty xi_Ty) s0)
+  | TyProd s0 => TyProd (list_map (ren_Ty xi_Ty) s0)
+  | TySum s0 => TySum (list_map (ren_Ty xi_Ty) s0)
   | TyUnit => TyUnit
   end.
 
-Lemma up_ty_ty (sigma : nat -> ty) : nat -> ty.
+Lemma up_Ty_Ty (sigma : nat -> Ty) : nat -> Ty.
 Proof.
-exact (scons (var_ty var_zero) (funcomp (ren_ty shift) sigma)).
+exact (scons (TyVar var_zero) (funcomp (ren_Ty shift) sigma)).
 Defined.
 
-Fixpoint subst_ty (sigma_ty : nat -> ty) (s : ty) {struct s} : ty :=
+Fixpoint subst_Ty (sigma_Ty : nat -> Ty) (s : Ty) {struct s} : Ty :=
   match s with
-  | var_ty s0 => sigma_ty s0
-  | TyArrow s0 s1 => TyArrow (subst_ty sigma_ty s0) (subst_ty sigma_ty s1)
-  | TyForall s0 => TyForall (subst_ty (up_ty_ty sigma_ty) s0)
-  | TyProd s0 => TyProd (list_map (subst_ty sigma_ty) s0)
-  | TySum s0 => TySum (list_map (subst_ty sigma_ty) s0)
+  | TyVar s0 => sigma_Ty s0
+  | TyArrow s0 s1 => TyArrow (subst_Ty sigma_Ty s0) (subst_Ty sigma_Ty s1)
+  | TyForall s0 => TyForall (subst_Ty (up_Ty_Ty sigma_Ty) s0)
+  | TyProd s0 => TyProd (list_map (subst_Ty sigma_Ty) s0)
+  | TySum s0 => TySum (list_map (subst_Ty sigma_Ty) s0)
   | TyUnit => TyUnit
   end.
 
-Lemma upId_ty_ty (sigma : nat -> ty) (Eq : forall x, sigma x = var_ty x) :
-  forall x, up_ty_ty sigma x = var_ty x.
+Lemma upId_Ty_Ty (sigma : nat -> Ty) (Eq : forall x, sigma x = TyVar x) :
+  forall x, up_Ty_Ty sigma x = TyVar x.
 Proof.
 exact (fun n =>
        match n with
-       | S n' => ap (ren_ty shift) (Eq n')
+       | S n' => ap (ren_Ty shift) (Eq n')
        | O => eq_refl
        end).
 Qed.
 
-Fixpoint idSubst_ty (sigma_ty : nat -> ty)
-(Eq_ty : forall x, sigma_ty x = var_ty x) (s : ty) {struct s} :
-subst_ty sigma_ty s = s :=
+Fixpoint idSubst_Ty (sigma_Ty : nat -> Ty)
+(Eq_Ty : forall x, sigma_Ty x = TyVar x) (s : Ty) {struct s} :
+subst_Ty sigma_Ty s = s :=
   match s with
-  | var_ty s0 => Eq_ty s0
+  | TyVar s0 => Eq_Ty s0
   | TyArrow s0 s1 =>
-      congr_TyArrow (idSubst_ty sigma_ty Eq_ty s0)
-        (idSubst_ty sigma_ty Eq_ty s1)
+      congr_TyArrow (idSubst_Ty sigma_Ty Eq_Ty s0)
+        (idSubst_Ty sigma_Ty Eq_Ty s1)
   | TyForall s0 =>
-      congr_TyForall (idSubst_ty (up_ty_ty sigma_ty) (upId_ty_ty _ Eq_ty) s0)
-  | TyProd s0 => congr_TyProd (list_id (idSubst_ty sigma_ty Eq_ty) s0)
-  | TySum s0 => congr_TySum (list_id (idSubst_ty sigma_ty Eq_ty) s0)
+      congr_TyForall (idSubst_Ty (up_Ty_Ty sigma_Ty) (upId_Ty_Ty _ Eq_Ty) s0)
+  | TyProd s0 => congr_TyProd (list_id (idSubst_Ty sigma_Ty Eq_Ty) s0)
+  | TySum s0 => congr_TySum (list_id (idSubst_Ty sigma_Ty Eq_Ty) s0)
   | TyUnit => congr_TyUnit
   end.
 
-Lemma upExtRen_ty_ty (xi : nat -> nat) (zeta : nat -> nat)
+Lemma upExtRen_Ty_Ty (xi : nat -> nat) (zeta : nat -> nat)
   (Eq : forall x, xi x = zeta x) :
-  forall x, upRen_ty_ty xi x = upRen_ty_ty zeta x.
+  forall x, upRen_Ty_Ty xi x = upRen_Ty_Ty zeta x.
 Proof.
 exact (fun n => match n with
                 | S n' => ap shift (Eq n')
@@ -108,402 +108,402 @@ exact (fun n => match n with
                 end).
 Qed.
 
-Fixpoint extRen_ty (xi_ty : nat -> nat) (zeta_ty : nat -> nat)
-(Eq_ty : forall x, xi_ty x = zeta_ty x) (s : ty) {struct s} :
-ren_ty xi_ty s = ren_ty zeta_ty s :=
+Fixpoint extRen_Ty (xi_Ty : nat -> nat) (zeta_Ty : nat -> nat)
+(Eq_Ty : forall x, xi_Ty x = zeta_Ty x) (s : Ty) {struct s} :
+ren_Ty xi_Ty s = ren_Ty zeta_Ty s :=
   match s with
-  | var_ty s0 => ap (var_ty) (Eq_ty s0)
+  | TyVar s0 => ap (TyVar) (Eq_Ty s0)
   | TyArrow s0 s1 =>
-      congr_TyArrow (extRen_ty xi_ty zeta_ty Eq_ty s0)
-        (extRen_ty xi_ty zeta_ty Eq_ty s1)
+      congr_TyArrow (extRen_Ty xi_Ty zeta_Ty Eq_Ty s0)
+        (extRen_Ty xi_Ty zeta_Ty Eq_Ty s1)
   | TyForall s0 =>
       congr_TyForall
-        (extRen_ty (upRen_ty_ty xi_ty) (upRen_ty_ty zeta_ty)
-           (upExtRen_ty_ty _ _ Eq_ty) s0)
-  | TyProd s0 => congr_TyProd (list_ext (extRen_ty xi_ty zeta_ty Eq_ty) s0)
-  | TySum s0 => congr_TySum (list_ext (extRen_ty xi_ty zeta_ty Eq_ty) s0)
+        (extRen_Ty (upRen_Ty_Ty xi_Ty) (upRen_Ty_Ty zeta_Ty)
+           (upExtRen_Ty_Ty _ _ Eq_Ty) s0)
+  | TyProd s0 => congr_TyProd (list_ext (extRen_Ty xi_Ty zeta_Ty Eq_Ty) s0)
+  | TySum s0 => congr_TySum (list_ext (extRen_Ty xi_Ty zeta_Ty Eq_Ty) s0)
   | TyUnit => congr_TyUnit
   end.
 
-Lemma upExt_ty_ty (sigma : nat -> ty) (tau : nat -> ty)
+Lemma upExt_Ty_Ty (sigma : nat -> Ty) (tau : nat -> Ty)
   (Eq : forall x, sigma x = tau x) :
-  forall x, up_ty_ty sigma x = up_ty_ty tau x.
+  forall x, up_Ty_Ty sigma x = up_Ty_Ty tau x.
 Proof.
 exact (fun n =>
        match n with
-       | S n' => ap (ren_ty shift) (Eq n')
+       | S n' => ap (ren_Ty shift) (Eq n')
        | O => eq_refl
        end).
 Qed.
 
-Fixpoint ext_ty (sigma_ty : nat -> ty) (tau_ty : nat -> ty)
-(Eq_ty : forall x, sigma_ty x = tau_ty x) (s : ty) {struct s} :
-subst_ty sigma_ty s = subst_ty tau_ty s :=
+Fixpoint ext_Ty (sigma_Ty : nat -> Ty) (tau_Ty : nat -> Ty)
+(Eq_Ty : forall x, sigma_Ty x = tau_Ty x) (s : Ty) {struct s} :
+subst_Ty sigma_Ty s = subst_Ty tau_Ty s :=
   match s with
-  | var_ty s0 => Eq_ty s0
+  | TyVar s0 => Eq_Ty s0
   | TyArrow s0 s1 =>
-      congr_TyArrow (ext_ty sigma_ty tau_ty Eq_ty s0)
-        (ext_ty sigma_ty tau_ty Eq_ty s1)
+      congr_TyArrow (ext_Ty sigma_Ty tau_Ty Eq_Ty s0)
+        (ext_Ty sigma_Ty tau_Ty Eq_Ty s1)
   | TyForall s0 =>
       congr_TyForall
-        (ext_ty (up_ty_ty sigma_ty) (up_ty_ty tau_ty) (upExt_ty_ty _ _ Eq_ty)
+        (ext_Ty (up_Ty_Ty sigma_Ty) (up_Ty_Ty tau_Ty) (upExt_Ty_Ty _ _ Eq_Ty)
            s0)
-  | TyProd s0 => congr_TyProd (list_ext (ext_ty sigma_ty tau_ty Eq_ty) s0)
-  | TySum s0 => congr_TySum (list_ext (ext_ty sigma_ty tau_ty Eq_ty) s0)
+  | TyProd s0 => congr_TyProd (list_ext (ext_Ty sigma_Ty tau_Ty Eq_Ty) s0)
+  | TySum s0 => congr_TySum (list_ext (ext_Ty sigma_Ty tau_Ty Eq_Ty) s0)
   | TyUnit => congr_TyUnit
   end.
 
-Lemma up_ren_ren_ty_ty (xi : nat -> nat) (zeta : nat -> nat)
+Lemma up_ren_ren_Ty_Ty (xi : nat -> nat) (zeta : nat -> nat)
   (rho : nat -> nat) (Eq : forall x, funcomp zeta xi x = rho x) :
-  forall x, funcomp (upRen_ty_ty zeta) (upRen_ty_ty xi) x = upRen_ty_ty rho x.
+  forall x, funcomp (upRen_Ty_Ty zeta) (upRen_Ty_Ty xi) x = upRen_Ty_Ty rho x.
 Proof.
 exact (up_ren_ren xi zeta rho Eq).
 Qed.
 
-Fixpoint compRenRen_ty (xi_ty : nat -> nat) (zeta_ty : nat -> nat)
-(rho_ty : nat -> nat) (Eq_ty : forall x, funcomp zeta_ty xi_ty x = rho_ty x)
-(s : ty) {struct s} : ren_ty zeta_ty (ren_ty xi_ty s) = ren_ty rho_ty s :=
+Fixpoint compRenRen_Ty (xi_Ty : nat -> nat) (zeta_Ty : nat -> nat)
+(rho_Ty : nat -> nat) (Eq_Ty : forall x, funcomp zeta_Ty xi_Ty x = rho_Ty x)
+(s : Ty) {struct s} : ren_Ty zeta_Ty (ren_Ty xi_Ty s) = ren_Ty rho_Ty s :=
   match s with
-  | var_ty s0 => ap (var_ty) (Eq_ty s0)
+  | TyVar s0 => ap (TyVar) (Eq_Ty s0)
   | TyArrow s0 s1 =>
-      congr_TyArrow (compRenRen_ty xi_ty zeta_ty rho_ty Eq_ty s0)
-        (compRenRen_ty xi_ty zeta_ty rho_ty Eq_ty s1)
+      congr_TyArrow (compRenRen_Ty xi_Ty zeta_Ty rho_Ty Eq_Ty s0)
+        (compRenRen_Ty xi_Ty zeta_Ty rho_Ty Eq_Ty s1)
   | TyForall s0 =>
       congr_TyForall
-        (compRenRen_ty (upRen_ty_ty xi_ty) (upRen_ty_ty zeta_ty)
-           (upRen_ty_ty rho_ty) (up_ren_ren _ _ _ Eq_ty) s0)
+        (compRenRen_Ty (upRen_Ty_Ty xi_Ty) (upRen_Ty_Ty zeta_Ty)
+           (upRen_Ty_Ty rho_Ty) (up_ren_ren _ _ _ Eq_Ty) s0)
   | TyProd s0 =>
-      congr_TyProd (list_comp (compRenRen_ty xi_ty zeta_ty rho_ty Eq_ty) s0)
+      congr_TyProd (list_comp (compRenRen_Ty xi_Ty zeta_Ty rho_Ty Eq_Ty) s0)
   | TySum s0 =>
-      congr_TySum (list_comp (compRenRen_ty xi_ty zeta_ty rho_ty Eq_ty) s0)
+      congr_TySum (list_comp (compRenRen_Ty xi_Ty zeta_Ty rho_Ty Eq_Ty) s0)
   | TyUnit => congr_TyUnit
   end.
 
-Lemma up_ren_subst_ty_ty (xi : nat -> nat) (tau : nat -> ty)
-  (theta : nat -> ty) (Eq : forall x, funcomp tau xi x = theta x) :
-  forall x, funcomp (up_ty_ty tau) (upRen_ty_ty xi) x = up_ty_ty theta x.
+Lemma up_ren_subst_Ty_Ty (xi : nat -> nat) (tau : nat -> Ty)
+  (theta : nat -> Ty) (Eq : forall x, funcomp tau xi x = theta x) :
+  forall x, funcomp (up_Ty_Ty tau) (upRen_Ty_Ty xi) x = up_Ty_Ty theta x.
 Proof.
 exact (fun n =>
        match n with
-       | S n' => ap (ren_ty shift) (Eq n')
+       | S n' => ap (ren_Ty shift) (Eq n')
        | O => eq_refl
        end).
 Qed.
 
-Fixpoint compRenSubst_ty (xi_ty : nat -> nat) (tau_ty : nat -> ty)
-(theta_ty : nat -> ty)
-(Eq_ty : forall x, funcomp tau_ty xi_ty x = theta_ty x) (s : ty) {struct s} :
-subst_ty tau_ty (ren_ty xi_ty s) = subst_ty theta_ty s :=
+Fixpoint compRenSubst_Ty (xi_Ty : nat -> nat) (tau_Ty : nat -> Ty)
+(theta_Ty : nat -> Ty)
+(Eq_Ty : forall x, funcomp tau_Ty xi_Ty x = theta_Ty x) (s : Ty) {struct s} :
+subst_Ty tau_Ty (ren_Ty xi_Ty s) = subst_Ty theta_Ty s :=
   match s with
-  | var_ty s0 => Eq_ty s0
+  | TyVar s0 => Eq_Ty s0
   | TyArrow s0 s1 =>
-      congr_TyArrow (compRenSubst_ty xi_ty tau_ty theta_ty Eq_ty s0)
-        (compRenSubst_ty xi_ty tau_ty theta_ty Eq_ty s1)
+      congr_TyArrow (compRenSubst_Ty xi_Ty tau_Ty theta_Ty Eq_Ty s0)
+        (compRenSubst_Ty xi_Ty tau_Ty theta_Ty Eq_Ty s1)
   | TyForall s0 =>
       congr_TyForall
-        (compRenSubst_ty (upRen_ty_ty xi_ty) (up_ty_ty tau_ty)
-           (up_ty_ty theta_ty) (up_ren_subst_ty_ty _ _ _ Eq_ty) s0)
+        (compRenSubst_Ty (upRen_Ty_Ty xi_Ty) (up_Ty_Ty tau_Ty)
+           (up_Ty_Ty theta_Ty) (up_ren_subst_Ty_Ty _ _ _ Eq_Ty) s0)
   | TyProd s0 =>
       congr_TyProd
-        (list_comp (compRenSubst_ty xi_ty tau_ty theta_ty Eq_ty) s0)
+        (list_comp (compRenSubst_Ty xi_Ty tau_Ty theta_Ty Eq_Ty) s0)
   | TySum s0 =>
       congr_TySum
-        (list_comp (compRenSubst_ty xi_ty tau_ty theta_ty Eq_ty) s0)
+        (list_comp (compRenSubst_Ty xi_Ty tau_Ty theta_Ty Eq_Ty) s0)
   | TyUnit => congr_TyUnit
   end.
 
-Lemma up_subst_ren_ty_ty (sigma : nat -> ty) (zeta_ty : nat -> nat)
-  (theta : nat -> ty)
-  (Eq : forall x, funcomp (ren_ty zeta_ty) sigma x = theta x) :
+Lemma up_subst_ren_Ty_Ty (sigma : nat -> Ty) (zeta_Ty : nat -> nat)
+  (theta : nat -> Ty)
+  (Eq : forall x, funcomp (ren_Ty zeta_Ty) sigma x = theta x) :
   forall x,
-  funcomp (ren_ty (upRen_ty_ty zeta_ty)) (up_ty_ty sigma) x =
-  up_ty_ty theta x.
+  funcomp (ren_Ty (upRen_Ty_Ty zeta_Ty)) (up_Ty_Ty sigma) x =
+  up_Ty_Ty theta x.
 Proof.
 exact (fun n =>
        match n with
        | S n' =>
            eq_trans
-             (compRenRen_ty shift (upRen_ty_ty zeta_ty)
-                (funcomp shift zeta_ty) (fun x => eq_refl) (sigma n'))
+             (compRenRen_Ty shift (upRen_Ty_Ty zeta_Ty)
+                (funcomp shift zeta_Ty) (fun x => eq_refl) (sigma n'))
              (eq_trans
                 (eq_sym
-                   (compRenRen_ty zeta_ty shift (funcomp shift zeta_ty)
+                   (compRenRen_Ty zeta_Ty shift (funcomp shift zeta_Ty)
                       (fun x => eq_refl) (sigma n')))
-                (ap (ren_ty shift) (Eq n')))
+                (ap (ren_Ty shift) (Eq n')))
        | O => eq_refl
        end).
 Qed.
 
-Fixpoint compSubstRen_ty (sigma_ty : nat -> ty) (zeta_ty : nat -> nat)
-(theta_ty : nat -> ty)
-(Eq_ty : forall x, funcomp (ren_ty zeta_ty) sigma_ty x = theta_ty x) 
-(s : ty) {struct s} :
-ren_ty zeta_ty (subst_ty sigma_ty s) = subst_ty theta_ty s :=
+Fixpoint compSubstRen_Ty (sigma_Ty : nat -> Ty) (zeta_Ty : nat -> nat)
+(theta_Ty : nat -> Ty)
+(Eq_Ty : forall x, funcomp (ren_Ty zeta_Ty) sigma_Ty x = theta_Ty x) 
+(s : Ty) {struct s} :
+ren_Ty zeta_Ty (subst_Ty sigma_Ty s) = subst_Ty theta_Ty s :=
   match s with
-  | var_ty s0 => Eq_ty s0
+  | TyVar s0 => Eq_Ty s0
   | TyArrow s0 s1 =>
-      congr_TyArrow (compSubstRen_ty sigma_ty zeta_ty theta_ty Eq_ty s0)
-        (compSubstRen_ty sigma_ty zeta_ty theta_ty Eq_ty s1)
+      congr_TyArrow (compSubstRen_Ty sigma_Ty zeta_Ty theta_Ty Eq_Ty s0)
+        (compSubstRen_Ty sigma_Ty zeta_Ty theta_Ty Eq_Ty s1)
   | TyForall s0 =>
       congr_TyForall
-        (compSubstRen_ty (up_ty_ty sigma_ty) (upRen_ty_ty zeta_ty)
-           (up_ty_ty theta_ty) (up_subst_ren_ty_ty _ _ _ Eq_ty) s0)
+        (compSubstRen_Ty (up_Ty_Ty sigma_Ty) (upRen_Ty_Ty zeta_Ty)
+           (up_Ty_Ty theta_Ty) (up_subst_ren_Ty_Ty _ _ _ Eq_Ty) s0)
   | TyProd s0 =>
       congr_TyProd
-        (list_comp (compSubstRen_ty sigma_ty zeta_ty theta_ty Eq_ty) s0)
+        (list_comp (compSubstRen_Ty sigma_Ty zeta_Ty theta_Ty Eq_Ty) s0)
   | TySum s0 =>
       congr_TySum
-        (list_comp (compSubstRen_ty sigma_ty zeta_ty theta_ty Eq_ty) s0)
+        (list_comp (compSubstRen_Ty sigma_Ty zeta_Ty theta_Ty Eq_Ty) s0)
   | TyUnit => congr_TyUnit
   end.
 
-Lemma up_subst_subst_ty_ty (sigma : nat -> ty) (tau_ty : nat -> ty)
-  (theta : nat -> ty)
-  (Eq : forall x, funcomp (subst_ty tau_ty) sigma x = theta x) :
+Lemma up_subst_subst_Ty_Ty (sigma : nat -> Ty) (tau_Ty : nat -> Ty)
+  (theta : nat -> Ty)
+  (Eq : forall x, funcomp (subst_Ty tau_Ty) sigma x = theta x) :
   forall x,
-  funcomp (subst_ty (up_ty_ty tau_ty)) (up_ty_ty sigma) x = up_ty_ty theta x.
+  funcomp (subst_Ty (up_Ty_Ty tau_Ty)) (up_Ty_Ty sigma) x = up_Ty_Ty theta x.
 Proof.
 exact (fun n =>
        match n with
        | S n' =>
            eq_trans
-             (compRenSubst_ty shift (up_ty_ty tau_ty)
-                (funcomp (up_ty_ty tau_ty) shift) (fun x => eq_refl)
+             (compRenSubst_Ty shift (up_Ty_Ty tau_Ty)
+                (funcomp (up_Ty_Ty tau_Ty) shift) (fun x => eq_refl)
                 (sigma n'))
              (eq_trans
                 (eq_sym
-                   (compSubstRen_ty tau_ty shift
-                      (funcomp (ren_ty shift) tau_ty) (fun x => eq_refl)
+                   (compSubstRen_Ty tau_Ty shift
+                      (funcomp (ren_Ty shift) tau_Ty) (fun x => eq_refl)
                       (sigma n')))
-                (ap (ren_ty shift) (Eq n')))
+                (ap (ren_Ty shift) (Eq n')))
        | O => eq_refl
        end).
 Qed.
 
-Fixpoint compSubstSubst_ty (sigma_ty : nat -> ty) (tau_ty : nat -> ty)
-(theta_ty : nat -> ty)
-(Eq_ty : forall x, funcomp (subst_ty tau_ty) sigma_ty x = theta_ty x)
-(s : ty) {struct s} :
-subst_ty tau_ty (subst_ty sigma_ty s) = subst_ty theta_ty s :=
+Fixpoint compSubstSubst_Ty (sigma_Ty : nat -> Ty) (tau_Ty : nat -> Ty)
+(theta_Ty : nat -> Ty)
+(Eq_Ty : forall x, funcomp (subst_Ty tau_Ty) sigma_Ty x = theta_Ty x)
+(s : Ty) {struct s} :
+subst_Ty tau_Ty (subst_Ty sigma_Ty s) = subst_Ty theta_Ty s :=
   match s with
-  | var_ty s0 => Eq_ty s0
+  | TyVar s0 => Eq_Ty s0
   | TyArrow s0 s1 =>
-      congr_TyArrow (compSubstSubst_ty sigma_ty tau_ty theta_ty Eq_ty s0)
-        (compSubstSubst_ty sigma_ty tau_ty theta_ty Eq_ty s1)
+      congr_TyArrow (compSubstSubst_Ty sigma_Ty tau_Ty theta_Ty Eq_Ty s0)
+        (compSubstSubst_Ty sigma_Ty tau_Ty theta_Ty Eq_Ty s1)
   | TyForall s0 =>
       congr_TyForall
-        (compSubstSubst_ty (up_ty_ty sigma_ty) (up_ty_ty tau_ty)
-           (up_ty_ty theta_ty) (up_subst_subst_ty_ty _ _ _ Eq_ty) s0)
+        (compSubstSubst_Ty (up_Ty_Ty sigma_Ty) (up_Ty_Ty tau_Ty)
+           (up_Ty_Ty theta_Ty) (up_subst_subst_Ty_Ty _ _ _ Eq_Ty) s0)
   | TyProd s0 =>
       congr_TyProd
-        (list_comp (compSubstSubst_ty sigma_ty tau_ty theta_ty Eq_ty) s0)
+        (list_comp (compSubstSubst_Ty sigma_Ty tau_Ty theta_Ty Eq_Ty) s0)
   | TySum s0 =>
       congr_TySum
-        (list_comp (compSubstSubst_ty sigma_ty tau_ty theta_ty Eq_ty) s0)
+        (list_comp (compSubstSubst_Ty sigma_Ty tau_Ty theta_Ty Eq_Ty) s0)
   | TyUnit => congr_TyUnit
   end.
 
-Lemma renRen_ty (xi_ty : nat -> nat) (zeta_ty : nat -> nat) (s : ty) :
-  ren_ty zeta_ty (ren_ty xi_ty s) = ren_ty (funcomp zeta_ty xi_ty) s.
+Lemma renRen_Ty (xi_Ty : nat -> nat) (zeta_Ty : nat -> nat) (s : Ty) :
+  ren_Ty zeta_Ty (ren_Ty xi_Ty s) = ren_Ty (funcomp zeta_Ty xi_Ty) s.
 Proof.
-exact (compRenRen_ty xi_ty zeta_ty _ (fun n => eq_refl) s).
+exact (compRenRen_Ty xi_Ty zeta_Ty _ (fun n => eq_refl) s).
 Qed.
 
-Lemma renRen'_ty_pointwise (xi_ty : nat -> nat) (zeta_ty : nat -> nat) :
-  pointwise_relation _ eq (funcomp (ren_ty zeta_ty) (ren_ty xi_ty))
-    (ren_ty (funcomp zeta_ty xi_ty)).
+Lemma renRen'_Ty_pointwise (xi_Ty : nat -> nat) (zeta_Ty : nat -> nat) :
+  pointwise_relation _ eq (funcomp (ren_Ty zeta_Ty) (ren_Ty xi_Ty))
+    (ren_Ty (funcomp zeta_Ty xi_Ty)).
 Proof.
-exact (fun s => compRenRen_ty xi_ty zeta_ty _ (fun n => eq_refl) s).
+exact (fun s => compRenRen_Ty xi_Ty zeta_Ty _ (fun n => eq_refl) s).
 Qed.
 
-Lemma renSubst_ty (xi_ty : nat -> nat) (tau_ty : nat -> ty) (s : ty) :
-  subst_ty tau_ty (ren_ty xi_ty s) = subst_ty (funcomp tau_ty xi_ty) s.
+Lemma renSubst_Ty (xi_Ty : nat -> nat) (tau_Ty : nat -> Ty) (s : Ty) :
+  subst_Ty tau_Ty (ren_Ty xi_Ty s) = subst_Ty (funcomp tau_Ty xi_Ty) s.
 Proof.
-exact (compRenSubst_ty xi_ty tau_ty _ (fun n => eq_refl) s).
+exact (compRenSubst_Ty xi_Ty tau_Ty _ (fun n => eq_refl) s).
 Qed.
 
-Lemma renSubst_ty_pointwise (xi_ty : nat -> nat) (tau_ty : nat -> ty) :
-  pointwise_relation _ eq (funcomp (subst_ty tau_ty) (ren_ty xi_ty))
-    (subst_ty (funcomp tau_ty xi_ty)).
+Lemma renSubst_Ty_pointwise (xi_Ty : nat -> nat) (tau_Ty : nat -> Ty) :
+  pointwise_relation _ eq (funcomp (subst_Ty tau_Ty) (ren_Ty xi_Ty))
+    (subst_Ty (funcomp tau_Ty xi_Ty)).
 Proof.
-exact (fun s => compRenSubst_ty xi_ty tau_ty _ (fun n => eq_refl) s).
+exact (fun s => compRenSubst_Ty xi_Ty tau_Ty _ (fun n => eq_refl) s).
 Qed.
 
-Lemma substRen_ty (sigma_ty : nat -> ty) (zeta_ty : nat -> nat) (s : ty) :
-  ren_ty zeta_ty (subst_ty sigma_ty s) =
-  subst_ty (funcomp (ren_ty zeta_ty) sigma_ty) s.
+Lemma substRen_Ty (sigma_Ty : nat -> Ty) (zeta_Ty : nat -> nat) (s : Ty) :
+  ren_Ty zeta_Ty (subst_Ty sigma_Ty s) =
+  subst_Ty (funcomp (ren_Ty zeta_Ty) sigma_Ty) s.
 Proof.
-exact (compSubstRen_ty sigma_ty zeta_ty _ (fun n => eq_refl) s).
+exact (compSubstRen_Ty sigma_Ty zeta_Ty _ (fun n => eq_refl) s).
 Qed.
 
-Lemma substRen_ty_pointwise (sigma_ty : nat -> ty) (zeta_ty : nat -> nat) :
-  pointwise_relation _ eq (funcomp (ren_ty zeta_ty) (subst_ty sigma_ty))
-    (subst_ty (funcomp (ren_ty zeta_ty) sigma_ty)).
+Lemma substRen_Ty_pointwise (sigma_Ty : nat -> Ty) (zeta_Ty : nat -> nat) :
+  pointwise_relation _ eq (funcomp (ren_Ty zeta_Ty) (subst_Ty sigma_Ty))
+    (subst_Ty (funcomp (ren_Ty zeta_Ty) sigma_Ty)).
 Proof.
-exact (fun s => compSubstRen_ty sigma_ty zeta_ty _ (fun n => eq_refl) s).
+exact (fun s => compSubstRen_Ty sigma_Ty zeta_Ty _ (fun n => eq_refl) s).
 Qed.
 
-Lemma substSubst_ty (sigma_ty : nat -> ty) (tau_ty : nat -> ty) (s : ty) :
-  subst_ty tau_ty (subst_ty sigma_ty s) =
-  subst_ty (funcomp (subst_ty tau_ty) sigma_ty) s.
+Lemma substSubst_Ty (sigma_Ty : nat -> Ty) (tau_Ty : nat -> Ty) (s : Ty) :
+  subst_Ty tau_Ty (subst_Ty sigma_Ty s) =
+  subst_Ty (funcomp (subst_Ty tau_Ty) sigma_Ty) s.
 Proof.
-exact (compSubstSubst_ty sigma_ty tau_ty _ (fun n => eq_refl) s).
+exact (compSubstSubst_Ty sigma_Ty tau_Ty _ (fun n => eq_refl) s).
 Qed.
 
-Lemma substSubst_ty_pointwise (sigma_ty : nat -> ty) (tau_ty : nat -> ty) :
-  pointwise_relation _ eq (funcomp (subst_ty tau_ty) (subst_ty sigma_ty))
-    (subst_ty (funcomp (subst_ty tau_ty) sigma_ty)).
+Lemma substSubst_Ty_pointwise (sigma_Ty : nat -> Ty) (tau_Ty : nat -> Ty) :
+  pointwise_relation _ eq (funcomp (subst_Ty tau_Ty) (subst_Ty sigma_Ty))
+    (subst_Ty (funcomp (subst_Ty tau_Ty) sigma_Ty)).
 Proof.
-exact (fun s => compSubstSubst_ty sigma_ty tau_ty _ (fun n => eq_refl) s).
+exact (fun s => compSubstSubst_Ty sigma_Ty tau_Ty _ (fun n => eq_refl) s).
 Qed.
 
-Lemma rinstInst_up_ty_ty (xi : nat -> nat) (sigma : nat -> ty)
-  (Eq : forall x, funcomp (var_ty) xi x = sigma x) :
-  forall x, funcomp (var_ty) (upRen_ty_ty xi) x = up_ty_ty sigma x.
+Lemma rinstInst_up_Ty_Ty (xi : nat -> nat) (sigma : nat -> Ty)
+  (Eq : forall x, funcomp (TyVar) xi x = sigma x) :
+  forall x, funcomp (TyVar) (upRen_Ty_Ty xi) x = up_Ty_Ty sigma x.
 Proof.
 exact (fun n =>
        match n with
-       | S n' => ap (ren_ty shift) (Eq n')
+       | S n' => ap (ren_Ty shift) (Eq n')
        | O => eq_refl
        end).
 Qed.
 
-Fixpoint rinst_inst_ty (xi_ty : nat -> nat) (sigma_ty : nat -> ty)
-(Eq_ty : forall x, funcomp (var_ty) xi_ty x = sigma_ty x) (s : ty) {struct s}
+Fixpoint rinst_inst_Ty (xi_Ty : nat -> nat) (sigma_Ty : nat -> Ty)
+(Eq_Ty : forall x, funcomp (TyVar) xi_Ty x = sigma_Ty x) (s : Ty) {struct s}
    :
-ren_ty xi_ty s = subst_ty sigma_ty s :=
+ren_Ty xi_Ty s = subst_Ty sigma_Ty s :=
   match s with
-  | var_ty s0 => Eq_ty s0
+  | TyVar s0 => Eq_Ty s0
   | TyArrow s0 s1 =>
-      congr_TyArrow (rinst_inst_ty xi_ty sigma_ty Eq_ty s0)
-        (rinst_inst_ty xi_ty sigma_ty Eq_ty s1)
+      congr_TyArrow (rinst_inst_Ty xi_Ty sigma_Ty Eq_Ty s0)
+        (rinst_inst_Ty xi_Ty sigma_Ty Eq_Ty s1)
   | TyForall s0 =>
       congr_TyForall
-        (rinst_inst_ty (upRen_ty_ty xi_ty) (up_ty_ty sigma_ty)
-           (rinstInst_up_ty_ty _ _ Eq_ty) s0)
+        (rinst_inst_Ty (upRen_Ty_Ty xi_Ty) (up_Ty_Ty sigma_Ty)
+           (rinstInst_up_Ty_Ty _ _ Eq_Ty) s0)
   | TyProd s0 =>
-      congr_TyProd (list_ext (rinst_inst_ty xi_ty sigma_ty Eq_ty) s0)
+      congr_TyProd (list_ext (rinst_inst_Ty xi_Ty sigma_Ty Eq_Ty) s0)
   | TySum s0 =>
-      congr_TySum (list_ext (rinst_inst_ty xi_ty sigma_ty Eq_ty) s0)
+      congr_TySum (list_ext (rinst_inst_Ty xi_Ty sigma_Ty Eq_Ty) s0)
   | TyUnit => congr_TyUnit
   end.
 
-Lemma rinstInst'_ty (xi_ty : nat -> nat) (s : ty) :
-  ren_ty xi_ty s = subst_ty (funcomp (var_ty) xi_ty) s.
+Lemma rinstInst'_Ty (xi_Ty : nat -> nat) (s : Ty) :
+  ren_Ty xi_Ty s = subst_Ty (funcomp (TyVar) xi_Ty) s.
 Proof.
-exact (rinst_inst_ty xi_ty _ (fun n => eq_refl) s).
+exact (rinst_inst_Ty xi_Ty _ (fun n => eq_refl) s).
 Qed.
 
-Lemma rinstInst'_ty_pointwise (xi_ty : nat -> nat) :
-  pointwise_relation _ eq (ren_ty xi_ty) (subst_ty (funcomp (var_ty) xi_ty)).
+Lemma rinstInst'_Ty_pointwise (xi_Ty : nat -> nat) :
+  pointwise_relation _ eq (ren_Ty xi_Ty) (subst_Ty (funcomp (TyVar) xi_Ty)).
 Proof.
-exact (fun s => rinst_inst_ty xi_ty _ (fun n => eq_refl) s).
+exact (fun s => rinst_inst_Ty xi_Ty _ (fun n => eq_refl) s).
 Qed.
 
-Lemma instId'_ty (s : ty) : subst_ty (var_ty) s = s.
+Lemma instId'_Ty (s : Ty) : subst_Ty (TyVar) s = s.
 Proof.
-exact (idSubst_ty (var_ty) (fun n => eq_refl) s).
+exact (idSubst_Ty (TyVar) (fun n => eq_refl) s).
 Qed.
 
-Lemma instId'_ty_pointwise : pointwise_relation _ eq (subst_ty (var_ty)) id.
+Lemma instId'_Ty_pointwise : pointwise_relation _ eq (subst_Ty (TyVar)) id.
 Proof.
-exact (fun s => idSubst_ty (var_ty) (fun n => eq_refl) s).
+exact (fun s => idSubst_Ty (TyVar) (fun n => eq_refl) s).
 Qed.
 
-Lemma rinstId'_ty (s : ty) : ren_ty id s = s.
+Lemma rinstId'_Ty (s : Ty) : ren_Ty id s = s.
 Proof.
-exact (eq_ind_r (fun t => t = s) (instId'_ty s) (rinstInst'_ty id s)).
+exact (eq_ind_r (fun t => t = s) (instId'_Ty s) (rinstInst'_Ty id s)).
 Qed.
 
-Lemma rinstId'_ty_pointwise : pointwise_relation _ eq (@ren_ty id) id.
+Lemma rinstId'_Ty_pointwise : pointwise_relation _ eq (@ren_Ty id) id.
 Proof.
-exact (fun s => eq_ind_r (fun t => t = s) (instId'_ty s) (rinstInst'_ty id s)).
+exact (fun s => eq_ind_r (fun t => t = s) (instId'_Ty s) (rinstInst'_Ty id s)).
 Qed.
 
-Lemma varL'_ty (sigma_ty : nat -> ty) (x : nat) :
-  subst_ty sigma_ty (var_ty x) = sigma_ty x.
-Proof.
-exact (eq_refl).
-Qed.
-
-Lemma varL'_ty_pointwise (sigma_ty : nat -> ty) :
-  pointwise_relation _ eq (funcomp (subst_ty sigma_ty) (var_ty)) sigma_ty.
-Proof.
-exact (fun x => eq_refl).
-Qed.
-
-Lemma varLRen'_ty (xi_ty : nat -> nat) (x : nat) :
-  ren_ty xi_ty (var_ty x) = var_ty (xi_ty x).
+Lemma varL'_Ty (sigma_Ty : nat -> Ty) (x : nat) :
+  subst_Ty sigma_Ty (TyVar x) = sigma_Ty x.
 Proof.
 exact (eq_refl).
 Qed.
 
-Lemma varLRen'_ty_pointwise (xi_ty : nat -> nat) :
-  pointwise_relation _ eq (funcomp (ren_ty xi_ty) (var_ty))
-    (funcomp (var_ty) xi_ty).
+Lemma varL'_Ty_pointwise (sigma_Ty : nat -> Ty) :
+  pointwise_relation _ eq (funcomp (subst_Ty sigma_Ty) (TyVar)) sigma_Ty.
 Proof.
 exact (fun x => eq_refl).
 Qed.
 
-Inductive tm : Type :=
-  | var_tm : nat -> tm
-  | TmAbs : ty -> tm -> tm
-  | TmApp : tm -> tm -> tm
-  | TmTAbs : tm -> tm
-  | TmTApp : tm -> ty -> tm
-  | TmTuple : list (tm) -> tm
-  | TmProj : nat -> tm -> tm
-  | TmInj : nat -> tm -> tm
-  | TmCase : tm -> list (tm) -> tm
-  | TmUnit : tm.
+Lemma varLRen'_Ty (xi_Ty : nat -> nat) (x : nat) :
+  ren_Ty xi_Ty (TyVar x) = TyVar (xi_Ty x).
+Proof.
+exact (eq_refl).
+Qed.
 
-Lemma congr_TmAbs {s0 : ty} {s1 : tm} {t0 : ty} {t1 : tm} (H0 : s0 = t0)
+Lemma varLRen'_Ty_pointwise (xi_Ty : nat -> nat) :
+  pointwise_relation _ eq (funcomp (ren_Ty xi_Ty) (TyVar))
+    (funcomp (TyVar) xi_Ty).
+Proof.
+exact (fun x => eq_refl).
+Qed.
+
+Inductive Tm : Type :=
+  | TmVar : nat -> Tm
+  | TmAbs : Ty -> Tm -> Tm
+  | TmApp : Tm -> Tm -> Tm
+  | TmTAbs : Tm -> Tm
+  | TmTApp : Tm -> Ty -> Tm
+  | TmTuple : list (Tm) -> Tm
+  | TmProj : nat -> Tm -> Tm
+  | TmInj : nat -> Tm -> Tm
+  | TmCase : Tm -> list (Tm) -> Tm
+  | TmUnit : Tm.
+
+Lemma congr_TmAbs {s0 : Ty} {s1 : Tm} {t0 : Ty} {t1 : Tm} (H0 : s0 = t0)
   (H1 : s1 = t1) : TmAbs s0 s1 = TmAbs t0 t1.
 Proof.
 exact (eq_trans (eq_trans eq_refl (ap (fun x => TmAbs x s1) H0))
          (ap (fun x => TmAbs t0 x) H1)).
 Qed.
 
-Lemma congr_TmApp {s0 : tm} {s1 : tm} {t0 : tm} {t1 : tm} (H0 : s0 = t0)
+Lemma congr_TmApp {s0 : Tm} {s1 : Tm} {t0 : Tm} {t1 : Tm} (H0 : s0 = t0)
   (H1 : s1 = t1) : TmApp s0 s1 = TmApp t0 t1.
 Proof.
 exact (eq_trans (eq_trans eq_refl (ap (fun x => TmApp x s1) H0))
          (ap (fun x => TmApp t0 x) H1)).
 Qed.
 
-Lemma congr_TmTAbs {s0 : tm} {t0 : tm} (H0 : s0 = t0) : TmTAbs s0 = TmTAbs t0.
+Lemma congr_TmTAbs {s0 : Tm} {t0 : Tm} (H0 : s0 = t0) : TmTAbs s0 = TmTAbs t0.
 Proof.
 exact (eq_trans eq_refl (ap (fun x => TmTAbs x) H0)).
 Qed.
 
-Lemma congr_TmTApp {s0 : tm} {s1 : ty} {t0 : tm} {t1 : ty} (H0 : s0 = t0)
+Lemma congr_TmTApp {s0 : Tm} {s1 : Ty} {t0 : Tm} {t1 : Ty} (H0 : s0 = t0)
   (H1 : s1 = t1) : TmTApp s0 s1 = TmTApp t0 t1.
 Proof.
 exact (eq_trans (eq_trans eq_refl (ap (fun x => TmTApp x s1) H0))
          (ap (fun x => TmTApp t0 x) H1)).
 Qed.
 
-Lemma congr_TmTuple {s0 : list (tm)} {t0 : list (tm)} (H0 : s0 = t0) :
+Lemma congr_TmTuple {s0 : list (Tm)} {t0 : list (Tm)} (H0 : s0 = t0) :
   TmTuple s0 = TmTuple t0.
 Proof.
 exact (eq_trans eq_refl (ap (fun x => TmTuple x) H0)).
 Qed.
 
-Lemma congr_TmProj {s0 : nat} {s1 : tm} {t0 : nat} {t1 : tm} (H0 : s0 = t0)
+Lemma congr_TmProj {s0 : nat} {s1 : Tm} {t0 : nat} {t1 : Tm} (H0 : s0 = t0)
   (H1 : s1 = t1) : TmProj s0 s1 = TmProj t0 t1.
 Proof.
 exact (eq_trans (eq_trans eq_refl (ap (fun x => TmProj x s1) H0))
          (ap (fun x => TmProj t0 x) H1)).
 Qed.
 
-Lemma congr_TmInj {s0 : nat} {s1 : tm} {t0 : nat} {t1 : tm} (H0 : s0 = t0)
+Lemma congr_TmInj {s0 : nat} {s1 : Tm} {t0 : nat} {t1 : Tm} (H0 : s0 = t0)
   (H1 : s1 = t1) : TmInj s0 s1 = TmInj t0 t1.
 Proof.
 exact (eq_trans (eq_trans eq_refl (ap (fun x => TmInj x s1) H0))
          (ap (fun x => TmInj t0 x) H1)).
 Qed.
 
-Lemma congr_TmCase {s0 : tm} {s1 : list (tm)} {t0 : tm} {t1 : list (tm)}
+Lemma congr_TmCase {s0 : Tm} {s1 : list (Tm)} {t0 : Tm} {t1 : list (Tm)}
   (H0 : s0 = t0) (H1 : s1 = t1) : TmCase s0 s1 = TmCase t0 t1.
 Proof.
 exact (eq_trans (eq_trans eq_refl (ap (fun x => TmCase x s1) H0))
@@ -515,147 +515,147 @@ Proof.
 exact (eq_refl).
 Qed.
 
-Lemma upRen_ty_tm (xi : nat -> nat) : nat -> nat.
+Lemma upRen_Ty_Tm (xi : nat -> nat) : nat -> nat.
 Proof.
 exact (xi).
 Defined.
 
-Lemma upRen_tm_ty (xi : nat -> nat) : nat -> nat.
+Lemma upRen_Tm_Ty (xi : nat -> nat) : nat -> nat.
 Proof.
 exact (xi).
 Defined.
 
-Lemma upRen_tm_tm (xi : nat -> nat) : nat -> nat.
+Lemma upRen_Tm_Tm (xi : nat -> nat) : nat -> nat.
 Proof.
 exact (up_ren xi).
 Defined.
 
-Fixpoint ren_tm (xi_ty : nat -> nat) (xi_tm : nat -> nat) (s : tm) {struct s}
+Fixpoint ren_Tm (xi_Ty : nat -> nat) (xi_Tm : nat -> nat) (s : Tm) {struct s}
    :
-tm :=
+Tm :=
   match s with
-  | var_tm s0 => var_tm (xi_tm s0)
+  | TmVar s0 => TmVar (xi_Tm s0)
   | TmAbs s0 s1 =>
-      TmAbs (ren_ty xi_ty s0)
-        (ren_tm (upRen_tm_ty xi_ty) (upRen_tm_tm xi_tm) s1)
-  | TmApp s0 s1 => TmApp (ren_tm xi_ty xi_tm s0) (ren_tm xi_ty xi_tm s1)
-  | TmTAbs s0 => TmTAbs (ren_tm (upRen_ty_ty xi_ty) (upRen_ty_tm xi_tm) s0)
-  | TmTApp s0 s1 => TmTApp (ren_tm xi_ty xi_tm s0) (ren_ty xi_ty s1)
-  | TmTuple s0 => TmTuple (list_map (ren_tm xi_ty xi_tm) s0)
-  | TmProj s0 s1 => TmProj s0 (ren_tm xi_ty xi_tm s1)
-  | TmInj s0 s1 => TmInj s0 (ren_tm xi_ty xi_tm s1)
+      TmAbs (ren_Ty xi_Ty s0)
+        (ren_Tm (upRen_Tm_Ty xi_Ty) (upRen_Tm_Tm xi_Tm) s1)
+  | TmApp s0 s1 => TmApp (ren_Tm xi_Ty xi_Tm s0) (ren_Tm xi_Ty xi_Tm s1)
+  | TmTAbs s0 => TmTAbs (ren_Tm (upRen_Ty_Ty xi_Ty) (upRen_Ty_Tm xi_Tm) s0)
+  | TmTApp s0 s1 => TmTApp (ren_Tm xi_Ty xi_Tm s0) (ren_Ty xi_Ty s1)
+  | TmTuple s0 => TmTuple (list_map (ren_Tm xi_Ty xi_Tm) s0)
+  | TmProj s0 s1 => TmProj s0 (ren_Tm xi_Ty xi_Tm s1)
+  | TmInj s0 s1 => TmInj s0 (ren_Tm xi_Ty xi_Tm s1)
   | TmCase s0 s1 =>
-      TmCase (ren_tm xi_ty xi_tm s0) (list_map (ren_tm xi_ty xi_tm) s1)
+      TmCase (ren_Tm xi_Ty xi_Tm s0) (list_map (ren_Tm xi_Ty xi_Tm) s1)
   | TmUnit => TmUnit
   end.
 
-Lemma up_ty_tm (sigma : nat -> tm) : nat -> tm.
+Lemma up_Ty_Tm (sigma : nat -> Tm) : nat -> Tm.
 Proof.
-exact (funcomp (ren_tm shift id) sigma).
+exact (funcomp (ren_Tm shift id) sigma).
 Defined.
 
-Lemma up_tm_ty (sigma : nat -> ty) : nat -> ty.
+Lemma up_Tm_Ty (sigma : nat -> Ty) : nat -> Ty.
 Proof.
-exact (funcomp (ren_ty id) sigma).
+exact (funcomp (ren_Ty id) sigma).
 Defined.
 
-Lemma up_tm_tm (sigma : nat -> tm) : nat -> tm.
+Lemma up_Tm_Tm (sigma : nat -> Tm) : nat -> Tm.
 Proof.
-exact (scons (var_tm var_zero) (funcomp (ren_tm id shift) sigma)).
+exact (scons (TmVar var_zero) (funcomp (ren_Tm id shift) sigma)).
 Defined.
 
-Fixpoint subst_tm (sigma_ty : nat -> ty) (sigma_tm : nat -> tm) (s : tm)
-{struct s} : tm :=
+Fixpoint subst_Tm (sigma_Ty : nat -> Ty) (sigma_Tm : nat -> Tm) (s : Tm)
+{struct s} : Tm :=
   match s with
-  | var_tm s0 => sigma_tm s0
+  | TmVar s0 => sigma_Tm s0
   | TmAbs s0 s1 =>
-      TmAbs (subst_ty sigma_ty s0)
-        (subst_tm (up_tm_ty sigma_ty) (up_tm_tm sigma_tm) s1)
+      TmAbs (subst_Ty sigma_Ty s0)
+        (subst_Tm (up_Tm_Ty sigma_Ty) (up_Tm_Tm sigma_Tm) s1)
   | TmApp s0 s1 =>
-      TmApp (subst_tm sigma_ty sigma_tm s0) (subst_tm sigma_ty sigma_tm s1)
-  | TmTAbs s0 => TmTAbs (subst_tm (up_ty_ty sigma_ty) (up_ty_tm sigma_tm) s0)
+      TmApp (subst_Tm sigma_Ty sigma_Tm s0) (subst_Tm sigma_Ty sigma_Tm s1)
+  | TmTAbs s0 => TmTAbs (subst_Tm (up_Ty_Ty sigma_Ty) (up_Ty_Tm sigma_Tm) s0)
   | TmTApp s0 s1 =>
-      TmTApp (subst_tm sigma_ty sigma_tm s0) (subst_ty sigma_ty s1)
-  | TmTuple s0 => TmTuple (list_map (subst_tm sigma_ty sigma_tm) s0)
-  | TmProj s0 s1 => TmProj s0 (subst_tm sigma_ty sigma_tm s1)
-  | TmInj s0 s1 => TmInj s0 (subst_tm sigma_ty sigma_tm s1)
+      TmTApp (subst_Tm sigma_Ty sigma_Tm s0) (subst_Ty sigma_Ty s1)
+  | TmTuple s0 => TmTuple (list_map (subst_Tm sigma_Ty sigma_Tm) s0)
+  | TmProj s0 s1 => TmProj s0 (subst_Tm sigma_Ty sigma_Tm s1)
+  | TmInj s0 s1 => TmInj s0 (subst_Tm sigma_Ty sigma_Tm s1)
   | TmCase s0 s1 =>
-      TmCase (subst_tm sigma_ty sigma_tm s0)
-        (list_map (subst_tm sigma_ty sigma_tm) s1)
+      TmCase (subst_Tm sigma_Ty sigma_Tm s0)
+        (list_map (subst_Tm sigma_Ty sigma_Tm) s1)
   | TmUnit => TmUnit
   end.
 
-Lemma upId_ty_tm (sigma : nat -> tm) (Eq : forall x, sigma x = var_tm x) :
-  forall x, up_ty_tm sigma x = var_tm x.
+Lemma upId_Ty_Tm (sigma : nat -> Tm) (Eq : forall x, sigma x = TmVar x) :
+  forall x, up_Ty_Tm sigma x = TmVar x.
 Proof.
-exact (fun n => ap (ren_tm shift id) (Eq n)).
+exact (fun n => ap (ren_Tm shift id) (Eq n)).
 Qed.
 
-Lemma upId_tm_ty (sigma : nat -> ty) (Eq : forall x, sigma x = var_ty x) :
-  forall x, up_tm_ty sigma x = var_ty x.
+Lemma upId_Tm_Ty (sigma : nat -> Ty) (Eq : forall x, sigma x = TyVar x) :
+  forall x, up_Tm_Ty sigma x = TyVar x.
 Proof.
-exact (fun n => ap (ren_ty id) (Eq n)).
+exact (fun n => ap (ren_Ty id) (Eq n)).
 Qed.
 
-Lemma upId_tm_tm (sigma : nat -> tm) (Eq : forall x, sigma x = var_tm x) :
-  forall x, up_tm_tm sigma x = var_tm x.
+Lemma upId_Tm_Tm (sigma : nat -> Tm) (Eq : forall x, sigma x = TmVar x) :
+  forall x, up_Tm_Tm sigma x = TmVar x.
 Proof.
 exact (fun n =>
        match n with
-       | S n' => ap (ren_tm id shift) (Eq n')
+       | S n' => ap (ren_Tm id shift) (Eq n')
        | O => eq_refl
        end).
 Qed.
 
-Fixpoint idSubst_tm (sigma_ty : nat -> ty) (sigma_tm : nat -> tm)
-(Eq_ty : forall x, sigma_ty x = var_ty x)
-(Eq_tm : forall x, sigma_tm x = var_tm x) (s : tm) {struct s} :
-subst_tm sigma_ty sigma_tm s = s :=
+Fixpoint idSubst_Tm (sigma_Ty : nat -> Ty) (sigma_Tm : nat -> Tm)
+(Eq_Ty : forall x, sigma_Ty x = TyVar x)
+(Eq_Tm : forall x, sigma_Tm x = TmVar x) (s : Tm) {struct s} :
+subst_Tm sigma_Ty sigma_Tm s = s :=
   match s with
-  | var_tm s0 => Eq_tm s0
+  | TmVar s0 => Eq_Tm s0
   | TmAbs s0 s1 =>
-      congr_TmAbs (idSubst_ty sigma_ty Eq_ty s0)
-        (idSubst_tm (up_tm_ty sigma_ty) (up_tm_tm sigma_tm)
-           (upId_tm_ty _ Eq_ty) (upId_tm_tm _ Eq_tm) s1)
+      congr_TmAbs (idSubst_Ty sigma_Ty Eq_Ty s0)
+        (idSubst_Tm (up_Tm_Ty sigma_Ty) (up_Tm_Tm sigma_Tm)
+           (upId_Tm_Ty _ Eq_Ty) (upId_Tm_Tm _ Eq_Tm) s1)
   | TmApp s0 s1 =>
-      congr_TmApp (idSubst_tm sigma_ty sigma_tm Eq_ty Eq_tm s0)
-        (idSubst_tm sigma_ty sigma_tm Eq_ty Eq_tm s1)
+      congr_TmApp (idSubst_Tm sigma_Ty sigma_Tm Eq_Ty Eq_Tm s0)
+        (idSubst_Tm sigma_Ty sigma_Tm Eq_Ty Eq_Tm s1)
   | TmTAbs s0 =>
       congr_TmTAbs
-        (idSubst_tm (up_ty_ty sigma_ty) (up_ty_tm sigma_tm)
-           (upId_ty_ty _ Eq_ty) (upId_ty_tm _ Eq_tm) s0)
+        (idSubst_Tm (up_Ty_Ty sigma_Ty) (up_Ty_Tm sigma_Tm)
+           (upId_Ty_Ty _ Eq_Ty) (upId_Ty_Tm _ Eq_Tm) s0)
   | TmTApp s0 s1 =>
-      congr_TmTApp (idSubst_tm sigma_ty sigma_tm Eq_ty Eq_tm s0)
-        (idSubst_ty sigma_ty Eq_ty s1)
+      congr_TmTApp (idSubst_Tm sigma_Ty sigma_Tm Eq_Ty Eq_Tm s0)
+        (idSubst_Ty sigma_Ty Eq_Ty s1)
   | TmTuple s0 =>
-      congr_TmTuple (list_id (idSubst_tm sigma_ty sigma_tm Eq_ty Eq_tm) s0)
+      congr_TmTuple (list_id (idSubst_Tm sigma_Ty sigma_Tm Eq_Ty Eq_Tm) s0)
   | TmProj s0 s1 =>
-      congr_TmProj (eq_refl s0) (idSubst_tm sigma_ty sigma_tm Eq_ty Eq_tm s1)
+      congr_TmProj (eq_refl s0) (idSubst_Tm sigma_Ty sigma_Tm Eq_Ty Eq_Tm s1)
   | TmInj s0 s1 =>
-      congr_TmInj (eq_refl s0) (idSubst_tm sigma_ty sigma_tm Eq_ty Eq_tm s1)
+      congr_TmInj (eq_refl s0) (idSubst_Tm sigma_Ty sigma_Tm Eq_Ty Eq_Tm s1)
   | TmCase s0 s1 =>
-      congr_TmCase (idSubst_tm sigma_ty sigma_tm Eq_ty Eq_tm s0)
-        (list_id (idSubst_tm sigma_ty sigma_tm Eq_ty Eq_tm) s1)
+      congr_TmCase (idSubst_Tm sigma_Ty sigma_Tm Eq_Ty Eq_Tm s0)
+        (list_id (idSubst_Tm sigma_Ty sigma_Tm Eq_Ty Eq_Tm) s1)
   | TmUnit => congr_TmUnit
   end.
 
-Lemma upExtRen_ty_tm (xi : nat -> nat) (zeta : nat -> nat)
+Lemma upExtRen_Ty_Tm (xi : nat -> nat) (zeta : nat -> nat)
   (Eq : forall x, xi x = zeta x) :
-  forall x, upRen_ty_tm xi x = upRen_ty_tm zeta x.
+  forall x, upRen_Ty_Tm xi x = upRen_Ty_Tm zeta x.
 Proof.
 exact (fun n => Eq n).
 Qed.
 
-Lemma upExtRen_tm_ty (xi : nat -> nat) (zeta : nat -> nat)
+Lemma upExtRen_Tm_Ty (xi : nat -> nat) (zeta : nat -> nat)
   (Eq : forall x, xi x = zeta x) :
-  forall x, upRen_tm_ty xi x = upRen_tm_ty zeta x.
+  forall x, upRen_Tm_Ty xi x = upRen_Tm_Ty zeta x.
 Proof.
 exact (fun n => Eq n).
 Qed.
 
-Lemma upExtRen_tm_tm (xi : nat -> nat) (zeta : nat -> nat)
+Lemma upExtRen_Tm_Tm (xi : nat -> nat) (zeta : nat -> nat)
   (Eq : forall x, xi x = zeta x) :
-  forall x, upRen_tm_tm xi x = upRen_tm_tm zeta x.
+  forall x, upRen_Tm_Tm xi x = upRen_Tm_Tm zeta x.
 Proof.
 exact (fun n => match n with
                 | S n' => ap shift (Eq n')
@@ -663,952 +663,952 @@ exact (fun n => match n with
                 end).
 Qed.
 
-Fixpoint extRen_tm (xi_ty : nat -> nat) (xi_tm : nat -> nat)
-(zeta_ty : nat -> nat) (zeta_tm : nat -> nat)
-(Eq_ty : forall x, xi_ty x = zeta_ty x)
-(Eq_tm : forall x, xi_tm x = zeta_tm x) (s : tm) {struct s} :
-ren_tm xi_ty xi_tm s = ren_tm zeta_ty zeta_tm s :=
+Fixpoint extRen_Tm (xi_Ty : nat -> nat) (xi_Tm : nat -> nat)
+(zeta_Ty : nat -> nat) (zeta_Tm : nat -> nat)
+(Eq_Ty : forall x, xi_Ty x = zeta_Ty x)
+(Eq_Tm : forall x, xi_Tm x = zeta_Tm x) (s : Tm) {struct s} :
+ren_Tm xi_Ty xi_Tm s = ren_Tm zeta_Ty zeta_Tm s :=
   match s with
-  | var_tm s0 => ap (var_tm) (Eq_tm s0)
+  | TmVar s0 => ap (TmVar) (Eq_Tm s0)
   | TmAbs s0 s1 =>
-      congr_TmAbs (extRen_ty xi_ty zeta_ty Eq_ty s0)
-        (extRen_tm (upRen_tm_ty xi_ty) (upRen_tm_tm xi_tm)
-           (upRen_tm_ty zeta_ty) (upRen_tm_tm zeta_tm)
-           (upExtRen_tm_ty _ _ Eq_ty) (upExtRen_tm_tm _ _ Eq_tm) s1)
+      congr_TmAbs (extRen_Ty xi_Ty zeta_Ty Eq_Ty s0)
+        (extRen_Tm (upRen_Tm_Ty xi_Ty) (upRen_Tm_Tm xi_Tm)
+           (upRen_Tm_Ty zeta_Ty) (upRen_Tm_Tm zeta_Tm)
+           (upExtRen_Tm_Ty _ _ Eq_Ty) (upExtRen_Tm_Tm _ _ Eq_Tm) s1)
   | TmApp s0 s1 =>
-      congr_TmApp (extRen_tm xi_ty xi_tm zeta_ty zeta_tm Eq_ty Eq_tm s0)
-        (extRen_tm xi_ty xi_tm zeta_ty zeta_tm Eq_ty Eq_tm s1)
+      congr_TmApp (extRen_Tm xi_Ty xi_Tm zeta_Ty zeta_Tm Eq_Ty Eq_Tm s0)
+        (extRen_Tm xi_Ty xi_Tm zeta_Ty zeta_Tm Eq_Ty Eq_Tm s1)
   | TmTAbs s0 =>
       congr_TmTAbs
-        (extRen_tm (upRen_ty_ty xi_ty) (upRen_ty_tm xi_tm)
-           (upRen_ty_ty zeta_ty) (upRen_ty_tm zeta_tm)
-           (upExtRen_ty_ty _ _ Eq_ty) (upExtRen_ty_tm _ _ Eq_tm) s0)
+        (extRen_Tm (upRen_Ty_Ty xi_Ty) (upRen_Ty_Tm xi_Tm)
+           (upRen_Ty_Ty zeta_Ty) (upRen_Ty_Tm zeta_Tm)
+           (upExtRen_Ty_Ty _ _ Eq_Ty) (upExtRen_Ty_Tm _ _ Eq_Tm) s0)
   | TmTApp s0 s1 =>
-      congr_TmTApp (extRen_tm xi_ty xi_tm zeta_ty zeta_tm Eq_ty Eq_tm s0)
-        (extRen_ty xi_ty zeta_ty Eq_ty s1)
+      congr_TmTApp (extRen_Tm xi_Ty xi_Tm zeta_Ty zeta_Tm Eq_Ty Eq_Tm s0)
+        (extRen_Ty xi_Ty zeta_Ty Eq_Ty s1)
   | TmTuple s0 =>
       congr_TmTuple
-        (list_ext (extRen_tm xi_ty xi_tm zeta_ty zeta_tm Eq_ty Eq_tm) s0)
+        (list_ext (extRen_Tm xi_Ty xi_Tm zeta_Ty zeta_Tm Eq_Ty Eq_Tm) s0)
   | TmProj s0 s1 =>
       congr_TmProj (eq_refl s0)
-        (extRen_tm xi_ty xi_tm zeta_ty zeta_tm Eq_ty Eq_tm s1)
+        (extRen_Tm xi_Ty xi_Tm zeta_Ty zeta_Tm Eq_Ty Eq_Tm s1)
   | TmInj s0 s1 =>
       congr_TmInj (eq_refl s0)
-        (extRen_tm xi_ty xi_tm zeta_ty zeta_tm Eq_ty Eq_tm s1)
+        (extRen_Tm xi_Ty xi_Tm zeta_Ty zeta_Tm Eq_Ty Eq_Tm s1)
   | TmCase s0 s1 =>
-      congr_TmCase (extRen_tm xi_ty xi_tm zeta_ty zeta_tm Eq_ty Eq_tm s0)
-        (list_ext (extRen_tm xi_ty xi_tm zeta_ty zeta_tm Eq_ty Eq_tm) s1)
+      congr_TmCase (extRen_Tm xi_Ty xi_Tm zeta_Ty zeta_Tm Eq_Ty Eq_Tm s0)
+        (list_ext (extRen_Tm xi_Ty xi_Tm zeta_Ty zeta_Tm Eq_Ty Eq_Tm) s1)
   | TmUnit => congr_TmUnit
   end.
 
-Lemma upExt_ty_tm (sigma : nat -> tm) (tau : nat -> tm)
+Lemma upExt_Ty_Tm (sigma : nat -> Tm) (tau : nat -> Tm)
   (Eq : forall x, sigma x = tau x) :
-  forall x, up_ty_tm sigma x = up_ty_tm tau x.
+  forall x, up_Ty_Tm sigma x = up_Ty_Tm tau x.
 Proof.
-exact (fun n => ap (ren_tm shift id) (Eq n)).
+exact (fun n => ap (ren_Tm shift id) (Eq n)).
 Qed.
 
-Lemma upExt_tm_ty (sigma : nat -> ty) (tau : nat -> ty)
+Lemma upExt_Tm_Ty (sigma : nat -> Ty) (tau : nat -> Ty)
   (Eq : forall x, sigma x = tau x) :
-  forall x, up_tm_ty sigma x = up_tm_ty tau x.
+  forall x, up_Tm_Ty sigma x = up_Tm_Ty tau x.
 Proof.
-exact (fun n => ap (ren_ty id) (Eq n)).
+exact (fun n => ap (ren_Ty id) (Eq n)).
 Qed.
 
-Lemma upExt_tm_tm (sigma : nat -> tm) (tau : nat -> tm)
+Lemma upExt_Tm_Tm (sigma : nat -> Tm) (tau : nat -> Tm)
   (Eq : forall x, sigma x = tau x) :
-  forall x, up_tm_tm sigma x = up_tm_tm tau x.
+  forall x, up_Tm_Tm sigma x = up_Tm_Tm tau x.
 Proof.
 exact (fun n =>
        match n with
-       | S n' => ap (ren_tm id shift) (Eq n')
+       | S n' => ap (ren_Tm id shift) (Eq n')
        | O => eq_refl
        end).
 Qed.
 
-Fixpoint ext_tm (sigma_ty : nat -> ty) (sigma_tm : nat -> tm)
-(tau_ty : nat -> ty) (tau_tm : nat -> tm)
-(Eq_ty : forall x, sigma_ty x = tau_ty x)
-(Eq_tm : forall x, sigma_tm x = tau_tm x) (s : tm) {struct s} :
-subst_tm sigma_ty sigma_tm s = subst_tm tau_ty tau_tm s :=
+Fixpoint ext_Tm (sigma_Ty : nat -> Ty) (sigma_Tm : nat -> Tm)
+(tau_Ty : nat -> Ty) (tau_Tm : nat -> Tm)
+(Eq_Ty : forall x, sigma_Ty x = tau_Ty x)
+(Eq_Tm : forall x, sigma_Tm x = tau_Tm x) (s : Tm) {struct s} :
+subst_Tm sigma_Ty sigma_Tm s = subst_Tm tau_Ty tau_Tm s :=
   match s with
-  | var_tm s0 => Eq_tm s0
+  | TmVar s0 => Eq_Tm s0
   | TmAbs s0 s1 =>
-      congr_TmAbs (ext_ty sigma_ty tau_ty Eq_ty s0)
-        (ext_tm (up_tm_ty sigma_ty) (up_tm_tm sigma_tm) (up_tm_ty tau_ty)
-           (up_tm_tm tau_tm) (upExt_tm_ty _ _ Eq_ty) (upExt_tm_tm _ _ Eq_tm)
+      congr_TmAbs (ext_Ty sigma_Ty tau_Ty Eq_Ty s0)
+        (ext_Tm (up_Tm_Ty sigma_Ty) (up_Tm_Tm sigma_Tm) (up_Tm_Ty tau_Ty)
+           (up_Tm_Tm tau_Tm) (upExt_Tm_Ty _ _ Eq_Ty) (upExt_Tm_Tm _ _ Eq_Tm)
            s1)
   | TmApp s0 s1 =>
-      congr_TmApp (ext_tm sigma_ty sigma_tm tau_ty tau_tm Eq_ty Eq_tm s0)
-        (ext_tm sigma_ty sigma_tm tau_ty tau_tm Eq_ty Eq_tm s1)
+      congr_TmApp (ext_Tm sigma_Ty sigma_Tm tau_Ty tau_Tm Eq_Ty Eq_Tm s0)
+        (ext_Tm sigma_Ty sigma_Tm tau_Ty tau_Tm Eq_Ty Eq_Tm s1)
   | TmTAbs s0 =>
       congr_TmTAbs
-        (ext_tm (up_ty_ty sigma_ty) (up_ty_tm sigma_tm) (up_ty_ty tau_ty)
-           (up_ty_tm tau_tm) (upExt_ty_ty _ _ Eq_ty) (upExt_ty_tm _ _ Eq_tm)
+        (ext_Tm (up_Ty_Ty sigma_Ty) (up_Ty_Tm sigma_Tm) (up_Ty_Ty tau_Ty)
+           (up_Ty_Tm tau_Tm) (upExt_Ty_Ty _ _ Eq_Ty) (upExt_Ty_Tm _ _ Eq_Tm)
            s0)
   | TmTApp s0 s1 =>
-      congr_TmTApp (ext_tm sigma_ty sigma_tm tau_ty tau_tm Eq_ty Eq_tm s0)
-        (ext_ty sigma_ty tau_ty Eq_ty s1)
+      congr_TmTApp (ext_Tm sigma_Ty sigma_Tm tau_Ty tau_Tm Eq_Ty Eq_Tm s0)
+        (ext_Ty sigma_Ty tau_Ty Eq_Ty s1)
   | TmTuple s0 =>
       congr_TmTuple
-        (list_ext (ext_tm sigma_ty sigma_tm tau_ty tau_tm Eq_ty Eq_tm) s0)
+        (list_ext (ext_Tm sigma_Ty sigma_Tm tau_Ty tau_Tm Eq_Ty Eq_Tm) s0)
   | TmProj s0 s1 =>
       congr_TmProj (eq_refl s0)
-        (ext_tm sigma_ty sigma_tm tau_ty tau_tm Eq_ty Eq_tm s1)
+        (ext_Tm sigma_Ty sigma_Tm tau_Ty tau_Tm Eq_Ty Eq_Tm s1)
   | TmInj s0 s1 =>
       congr_TmInj (eq_refl s0)
-        (ext_tm sigma_ty sigma_tm tau_ty tau_tm Eq_ty Eq_tm s1)
+        (ext_Tm sigma_Ty sigma_Tm tau_Ty tau_Tm Eq_Ty Eq_Tm s1)
   | TmCase s0 s1 =>
-      congr_TmCase (ext_tm sigma_ty sigma_tm tau_ty tau_tm Eq_ty Eq_tm s0)
-        (list_ext (ext_tm sigma_ty sigma_tm tau_ty tau_tm Eq_ty Eq_tm) s1)
+      congr_TmCase (ext_Tm sigma_Ty sigma_Tm tau_Ty tau_Tm Eq_Ty Eq_Tm s0)
+        (list_ext (ext_Tm sigma_Ty sigma_Tm tau_Ty tau_Tm Eq_Ty Eq_Tm) s1)
   | TmUnit => congr_TmUnit
   end.
 
-Lemma up_ren_ren_ty_tm (xi : nat -> nat) (zeta : nat -> nat)
+Lemma up_ren_ren_Ty_Tm (xi : nat -> nat) (zeta : nat -> nat)
   (rho : nat -> nat) (Eq : forall x, funcomp zeta xi x = rho x) :
-  forall x, funcomp (upRen_ty_tm zeta) (upRen_ty_tm xi) x = upRen_ty_tm rho x.
+  forall x, funcomp (upRen_Ty_Tm zeta) (upRen_Ty_Tm xi) x = upRen_Ty_Tm rho x.
 Proof.
 exact (Eq).
 Qed.
 
-Lemma up_ren_ren_tm_ty (xi : nat -> nat) (zeta : nat -> nat)
+Lemma up_ren_ren_Tm_Ty (xi : nat -> nat) (zeta : nat -> nat)
   (rho : nat -> nat) (Eq : forall x, funcomp zeta xi x = rho x) :
-  forall x, funcomp (upRen_tm_ty zeta) (upRen_tm_ty xi) x = upRen_tm_ty rho x.
+  forall x, funcomp (upRen_Tm_Ty zeta) (upRen_Tm_Ty xi) x = upRen_Tm_Ty rho x.
 Proof.
 exact (Eq).
 Qed.
 
-Lemma up_ren_ren_tm_tm (xi : nat -> nat) (zeta : nat -> nat)
+Lemma up_ren_ren_Tm_Tm (xi : nat -> nat) (zeta : nat -> nat)
   (rho : nat -> nat) (Eq : forall x, funcomp zeta xi x = rho x) :
-  forall x, funcomp (upRen_tm_tm zeta) (upRen_tm_tm xi) x = upRen_tm_tm rho x.
+  forall x, funcomp (upRen_Tm_Tm zeta) (upRen_Tm_Tm xi) x = upRen_Tm_Tm rho x.
 Proof.
 exact (up_ren_ren xi zeta rho Eq).
 Qed.
 
-Fixpoint compRenRen_tm (xi_ty : nat -> nat) (xi_tm : nat -> nat)
-(zeta_ty : nat -> nat) (zeta_tm : nat -> nat) (rho_ty : nat -> nat)
-(rho_tm : nat -> nat) (Eq_ty : forall x, funcomp zeta_ty xi_ty x = rho_ty x)
-(Eq_tm : forall x, funcomp zeta_tm xi_tm x = rho_tm x) (s : tm) {struct s} :
-ren_tm zeta_ty zeta_tm (ren_tm xi_ty xi_tm s) = ren_tm rho_ty rho_tm s :=
+Fixpoint compRenRen_Tm (xi_Ty : nat -> nat) (xi_Tm : nat -> nat)
+(zeta_Ty : nat -> nat) (zeta_Tm : nat -> nat) (rho_Ty : nat -> nat)
+(rho_Tm : nat -> nat) (Eq_Ty : forall x, funcomp zeta_Ty xi_Ty x = rho_Ty x)
+(Eq_Tm : forall x, funcomp zeta_Tm xi_Tm x = rho_Tm x) (s : Tm) {struct s} :
+ren_Tm zeta_Ty zeta_Tm (ren_Tm xi_Ty xi_Tm s) = ren_Tm rho_Ty rho_Tm s :=
   match s with
-  | var_tm s0 => ap (var_tm) (Eq_tm s0)
+  | TmVar s0 => ap (TmVar) (Eq_Tm s0)
   | TmAbs s0 s1 =>
-      congr_TmAbs (compRenRen_ty xi_ty zeta_ty rho_ty Eq_ty s0)
-        (compRenRen_tm (upRen_tm_ty xi_ty) (upRen_tm_tm xi_tm)
-           (upRen_tm_ty zeta_ty) (upRen_tm_tm zeta_tm) (upRen_tm_ty rho_ty)
-           (upRen_tm_tm rho_tm) Eq_ty (up_ren_ren _ _ _ Eq_tm) s1)
+      congr_TmAbs (compRenRen_Ty xi_Ty zeta_Ty rho_Ty Eq_Ty s0)
+        (compRenRen_Tm (upRen_Tm_Ty xi_Ty) (upRen_Tm_Tm xi_Tm)
+           (upRen_Tm_Ty zeta_Ty) (upRen_Tm_Tm zeta_Tm) (upRen_Tm_Ty rho_Ty)
+           (upRen_Tm_Tm rho_Tm) Eq_Ty (up_ren_ren _ _ _ Eq_Tm) s1)
   | TmApp s0 s1 =>
       congr_TmApp
-        (compRenRen_tm xi_ty xi_tm zeta_ty zeta_tm rho_ty rho_tm Eq_ty Eq_tm
+        (compRenRen_Tm xi_Ty xi_Tm zeta_Ty zeta_Tm rho_Ty rho_Tm Eq_Ty Eq_Tm
            s0)
-        (compRenRen_tm xi_ty xi_tm zeta_ty zeta_tm rho_ty rho_tm Eq_ty Eq_tm
+        (compRenRen_Tm xi_Ty xi_Tm zeta_Ty zeta_Tm rho_Ty rho_Tm Eq_Ty Eq_Tm
            s1)
   | TmTAbs s0 =>
       congr_TmTAbs
-        (compRenRen_tm (upRen_ty_ty xi_ty) (upRen_ty_tm xi_tm)
-           (upRen_ty_ty zeta_ty) (upRen_ty_tm zeta_tm) (upRen_ty_ty rho_ty)
-           (upRen_ty_tm rho_tm) (up_ren_ren _ _ _ Eq_ty) Eq_tm s0)
+        (compRenRen_Tm (upRen_Ty_Ty xi_Ty) (upRen_Ty_Tm xi_Tm)
+           (upRen_Ty_Ty zeta_Ty) (upRen_Ty_Tm zeta_Tm) (upRen_Ty_Ty rho_Ty)
+           (upRen_Ty_Tm rho_Tm) (up_ren_ren _ _ _ Eq_Ty) Eq_Tm s0)
   | TmTApp s0 s1 =>
       congr_TmTApp
-        (compRenRen_tm xi_ty xi_tm zeta_ty zeta_tm rho_ty rho_tm Eq_ty Eq_tm
+        (compRenRen_Tm xi_Ty xi_Tm zeta_Ty zeta_Tm rho_Ty rho_Tm Eq_Ty Eq_Tm
            s0)
-        (compRenRen_ty xi_ty zeta_ty rho_ty Eq_ty s1)
+        (compRenRen_Ty xi_Ty zeta_Ty rho_Ty Eq_Ty s1)
   | TmTuple s0 =>
       congr_TmTuple
         (list_comp
-           (compRenRen_tm xi_ty xi_tm zeta_ty zeta_tm rho_ty rho_tm Eq_ty
-              Eq_tm)
+           (compRenRen_Tm xi_Ty xi_Tm zeta_Ty zeta_Tm rho_Ty rho_Tm Eq_Ty
+              Eq_Tm)
            s0)
   | TmProj s0 s1 =>
       congr_TmProj (eq_refl s0)
-        (compRenRen_tm xi_ty xi_tm zeta_ty zeta_tm rho_ty rho_tm Eq_ty Eq_tm
+        (compRenRen_Tm xi_Ty xi_Tm zeta_Ty zeta_Tm rho_Ty rho_Tm Eq_Ty Eq_Tm
            s1)
   | TmInj s0 s1 =>
       congr_TmInj (eq_refl s0)
-        (compRenRen_tm xi_ty xi_tm zeta_ty zeta_tm rho_ty rho_tm Eq_ty Eq_tm
+        (compRenRen_Tm xi_Ty xi_Tm zeta_Ty zeta_Tm rho_Ty rho_Tm Eq_Ty Eq_Tm
            s1)
   | TmCase s0 s1 =>
       congr_TmCase
-        (compRenRen_tm xi_ty xi_tm zeta_ty zeta_tm rho_ty rho_tm Eq_ty Eq_tm
+        (compRenRen_Tm xi_Ty xi_Tm zeta_Ty zeta_Tm rho_Ty rho_Tm Eq_Ty Eq_Tm
            s0)
         (list_comp
-           (compRenRen_tm xi_ty xi_tm zeta_ty zeta_tm rho_ty rho_tm Eq_ty
-              Eq_tm)
+           (compRenRen_Tm xi_Ty xi_Tm zeta_Ty zeta_Tm rho_Ty rho_Tm Eq_Ty
+              Eq_Tm)
            s1)
   | TmUnit => congr_TmUnit
   end.
 
-Lemma up_ren_subst_ty_tm (xi : nat -> nat) (tau : nat -> tm)
-  (theta : nat -> tm) (Eq : forall x, funcomp tau xi x = theta x) :
-  forall x, funcomp (up_ty_tm tau) (upRen_ty_tm xi) x = up_ty_tm theta x.
+Lemma up_ren_subst_Ty_Tm (xi : nat -> nat) (tau : nat -> Tm)
+  (theta : nat -> Tm) (Eq : forall x, funcomp tau xi x = theta x) :
+  forall x, funcomp (up_Ty_Tm tau) (upRen_Ty_Tm xi) x = up_Ty_Tm theta x.
 Proof.
-exact (fun n => ap (ren_tm shift id) (Eq n)).
+exact (fun n => ap (ren_Tm shift id) (Eq n)).
 Qed.
 
-Lemma up_ren_subst_tm_ty (xi : nat -> nat) (tau : nat -> ty)
-  (theta : nat -> ty) (Eq : forall x, funcomp tau xi x = theta x) :
-  forall x, funcomp (up_tm_ty tau) (upRen_tm_ty xi) x = up_tm_ty theta x.
+Lemma up_ren_subst_Tm_Ty (xi : nat -> nat) (tau : nat -> Ty)
+  (theta : nat -> Ty) (Eq : forall x, funcomp tau xi x = theta x) :
+  forall x, funcomp (up_Tm_Ty tau) (upRen_Tm_Ty xi) x = up_Tm_Ty theta x.
 Proof.
-exact (fun n => ap (ren_ty id) (Eq n)).
+exact (fun n => ap (ren_Ty id) (Eq n)).
 Qed.
 
-Lemma up_ren_subst_tm_tm (xi : nat -> nat) (tau : nat -> tm)
-  (theta : nat -> tm) (Eq : forall x, funcomp tau xi x = theta x) :
-  forall x, funcomp (up_tm_tm tau) (upRen_tm_tm xi) x = up_tm_tm theta x.
+Lemma up_ren_subst_Tm_Tm (xi : nat -> nat) (tau : nat -> Tm)
+  (theta : nat -> Tm) (Eq : forall x, funcomp tau xi x = theta x) :
+  forall x, funcomp (up_Tm_Tm tau) (upRen_Tm_Tm xi) x = up_Tm_Tm theta x.
 Proof.
 exact (fun n =>
        match n with
-       | S n' => ap (ren_tm id shift) (Eq n')
+       | S n' => ap (ren_Tm id shift) (Eq n')
        | O => eq_refl
        end).
 Qed.
 
-Fixpoint compRenSubst_tm (xi_ty : nat -> nat) (xi_tm : nat -> nat)
-(tau_ty : nat -> ty) (tau_tm : nat -> tm) (theta_ty : nat -> ty)
-(theta_tm : nat -> tm)
-(Eq_ty : forall x, funcomp tau_ty xi_ty x = theta_ty x)
-(Eq_tm : forall x, funcomp tau_tm xi_tm x = theta_tm x) (s : tm) {struct s} :
-subst_tm tau_ty tau_tm (ren_tm xi_ty xi_tm s) = subst_tm theta_ty theta_tm s
+Fixpoint compRenSubst_Tm (xi_Ty : nat -> nat) (xi_Tm : nat -> nat)
+(tau_Ty : nat -> Ty) (tau_Tm : nat -> Tm) (theta_Ty : nat -> Ty)
+(theta_Tm : nat -> Tm)
+(Eq_Ty : forall x, funcomp tau_Ty xi_Ty x = theta_Ty x)
+(Eq_Tm : forall x, funcomp tau_Tm xi_Tm x = theta_Tm x) (s : Tm) {struct s} :
+subst_Tm tau_Ty tau_Tm (ren_Tm xi_Ty xi_Tm s) = subst_Tm theta_Ty theta_Tm s
 :=
   match s with
-  | var_tm s0 => Eq_tm s0
+  | TmVar s0 => Eq_Tm s0
   | TmAbs s0 s1 =>
-      congr_TmAbs (compRenSubst_ty xi_ty tau_ty theta_ty Eq_ty s0)
-        (compRenSubst_tm (upRen_tm_ty xi_ty) (upRen_tm_tm xi_tm)
-           (up_tm_ty tau_ty) (up_tm_tm tau_tm) (up_tm_ty theta_ty)
-           (up_tm_tm theta_tm) (up_ren_subst_tm_ty _ _ _ Eq_ty)
-           (up_ren_subst_tm_tm _ _ _ Eq_tm) s1)
+      congr_TmAbs (compRenSubst_Ty xi_Ty tau_Ty theta_Ty Eq_Ty s0)
+        (compRenSubst_Tm (upRen_Tm_Ty xi_Ty) (upRen_Tm_Tm xi_Tm)
+           (up_Tm_Ty tau_Ty) (up_Tm_Tm tau_Tm) (up_Tm_Ty theta_Ty)
+           (up_Tm_Tm theta_Tm) (up_ren_subst_Tm_Ty _ _ _ Eq_Ty)
+           (up_ren_subst_Tm_Tm _ _ _ Eq_Tm) s1)
   | TmApp s0 s1 =>
       congr_TmApp
-        (compRenSubst_tm xi_ty xi_tm tau_ty tau_tm theta_ty theta_tm Eq_ty
-           Eq_tm s0)
-        (compRenSubst_tm xi_ty xi_tm tau_ty tau_tm theta_ty theta_tm Eq_ty
-           Eq_tm s1)
+        (compRenSubst_Tm xi_Ty xi_Tm tau_Ty tau_Tm theta_Ty theta_Tm Eq_Ty
+           Eq_Tm s0)
+        (compRenSubst_Tm xi_Ty xi_Tm tau_Ty tau_Tm theta_Ty theta_Tm Eq_Ty
+           Eq_Tm s1)
   | TmTAbs s0 =>
       congr_TmTAbs
-        (compRenSubst_tm (upRen_ty_ty xi_ty) (upRen_ty_tm xi_tm)
-           (up_ty_ty tau_ty) (up_ty_tm tau_tm) (up_ty_ty theta_ty)
-           (up_ty_tm theta_tm) (up_ren_subst_ty_ty _ _ _ Eq_ty)
-           (up_ren_subst_ty_tm _ _ _ Eq_tm) s0)
+        (compRenSubst_Tm (upRen_Ty_Ty xi_Ty) (upRen_Ty_Tm xi_Tm)
+           (up_Ty_Ty tau_Ty) (up_Ty_Tm tau_Tm) (up_Ty_Ty theta_Ty)
+           (up_Ty_Tm theta_Tm) (up_ren_subst_Ty_Ty _ _ _ Eq_Ty)
+           (up_ren_subst_Ty_Tm _ _ _ Eq_Tm) s0)
   | TmTApp s0 s1 =>
       congr_TmTApp
-        (compRenSubst_tm xi_ty xi_tm tau_ty tau_tm theta_ty theta_tm Eq_ty
-           Eq_tm s0)
-        (compRenSubst_ty xi_ty tau_ty theta_ty Eq_ty s1)
+        (compRenSubst_Tm xi_Ty xi_Tm tau_Ty tau_Tm theta_Ty theta_Tm Eq_Ty
+           Eq_Tm s0)
+        (compRenSubst_Ty xi_Ty tau_Ty theta_Ty Eq_Ty s1)
   | TmTuple s0 =>
       congr_TmTuple
         (list_comp
-           (compRenSubst_tm xi_ty xi_tm tau_ty tau_tm theta_ty theta_tm Eq_ty
-              Eq_tm)
+           (compRenSubst_Tm xi_Ty xi_Tm tau_Ty tau_Tm theta_Ty theta_Tm Eq_Ty
+              Eq_Tm)
            s0)
   | TmProj s0 s1 =>
       congr_TmProj (eq_refl s0)
-        (compRenSubst_tm xi_ty xi_tm tau_ty tau_tm theta_ty theta_tm Eq_ty
-           Eq_tm s1)
+        (compRenSubst_Tm xi_Ty xi_Tm tau_Ty tau_Tm theta_Ty theta_Tm Eq_Ty
+           Eq_Tm s1)
   | TmInj s0 s1 =>
       congr_TmInj (eq_refl s0)
-        (compRenSubst_tm xi_ty xi_tm tau_ty tau_tm theta_ty theta_tm Eq_ty
-           Eq_tm s1)
+        (compRenSubst_Tm xi_Ty xi_Tm tau_Ty tau_Tm theta_Ty theta_Tm Eq_Ty
+           Eq_Tm s1)
   | TmCase s0 s1 =>
       congr_TmCase
-        (compRenSubst_tm xi_ty xi_tm tau_ty tau_tm theta_ty theta_tm Eq_ty
-           Eq_tm s0)
+        (compRenSubst_Tm xi_Ty xi_Tm tau_Ty tau_Tm theta_Ty theta_Tm Eq_Ty
+           Eq_Tm s0)
         (list_comp
-           (compRenSubst_tm xi_ty xi_tm tau_ty tau_tm theta_ty theta_tm Eq_ty
-              Eq_tm)
+           (compRenSubst_Tm xi_Ty xi_Tm tau_Ty tau_Tm theta_Ty theta_Tm Eq_Ty
+              Eq_Tm)
            s1)
   | TmUnit => congr_TmUnit
   end.
 
-Lemma up_subst_ren_ty_tm (sigma : nat -> tm) (zeta_ty : nat -> nat)
-  (zeta_tm : nat -> nat) (theta : nat -> tm)
-  (Eq : forall x, funcomp (ren_tm zeta_ty zeta_tm) sigma x = theta x) :
+Lemma up_subst_ren_Ty_Tm (sigma : nat -> Tm) (zeta_Ty : nat -> nat)
+  (zeta_Tm : nat -> nat) (theta : nat -> Tm)
+  (Eq : forall x, funcomp (ren_Tm zeta_Ty zeta_Tm) sigma x = theta x) :
   forall x,
-  funcomp (ren_tm (upRen_ty_ty zeta_ty) (upRen_ty_tm zeta_tm))
-    (up_ty_tm sigma) x =
-  up_ty_tm theta x.
+  funcomp (ren_Tm (upRen_Ty_Ty zeta_Ty) (upRen_Ty_Tm zeta_Tm))
+    (up_Ty_Tm sigma) x =
+  up_Ty_Tm theta x.
 Proof.
 exact (fun n =>
        eq_trans
-         (compRenRen_tm shift id (upRen_ty_ty zeta_ty) (upRen_ty_tm zeta_tm)
-            (funcomp shift zeta_ty) (funcomp id zeta_tm) (fun x => eq_refl)
+         (compRenRen_Tm shift id (upRen_Ty_Ty zeta_Ty) (upRen_Ty_Tm zeta_Tm)
+            (funcomp shift zeta_Ty) (funcomp id zeta_Tm) (fun x => eq_refl)
             (fun x => eq_refl) (sigma n))
          (eq_trans
             (eq_sym
-               (compRenRen_tm zeta_ty zeta_tm shift id
-                  (funcomp shift zeta_ty) (funcomp id zeta_tm)
+               (compRenRen_Tm zeta_Ty zeta_Tm shift id
+                  (funcomp shift zeta_Ty) (funcomp id zeta_Tm)
                   (fun x => eq_refl) (fun x => eq_refl) (sigma n)))
-            (ap (ren_tm shift id) (Eq n)))).
+            (ap (ren_Tm shift id) (Eq n)))).
 Qed.
 
-Lemma up_subst_ren_tm_ty (sigma : nat -> ty) (zeta_ty : nat -> nat)
-  (theta : nat -> ty)
-  (Eq : forall x, funcomp (ren_ty zeta_ty) sigma x = theta x) :
+Lemma up_subst_ren_Tm_Ty (sigma : nat -> Ty) (zeta_Ty : nat -> nat)
+  (theta : nat -> Ty)
+  (Eq : forall x, funcomp (ren_Ty zeta_Ty) sigma x = theta x) :
   forall x,
-  funcomp (ren_ty (upRen_tm_ty zeta_ty)) (up_tm_ty sigma) x =
-  up_tm_ty theta x.
+  funcomp (ren_Ty (upRen_Tm_Ty zeta_Ty)) (up_Tm_Ty sigma) x =
+  up_Tm_Ty theta x.
 Proof.
 exact (fun n =>
        eq_trans
-         (compRenRen_ty id (upRen_tm_ty zeta_ty) (funcomp id zeta_ty)
+         (compRenRen_Ty id (upRen_Tm_Ty zeta_Ty) (funcomp id zeta_Ty)
             (fun x => eq_refl) (sigma n))
          (eq_trans
             (eq_sym
-               (compRenRen_ty zeta_ty id (funcomp id zeta_ty)
+               (compRenRen_Ty zeta_Ty id (funcomp id zeta_Ty)
                   (fun x => eq_refl) (sigma n)))
-            (ap (ren_ty id) (Eq n)))).
+            (ap (ren_Ty id) (Eq n)))).
 Qed.
 
-Lemma up_subst_ren_tm_tm (sigma : nat -> tm) (zeta_ty : nat -> nat)
-  (zeta_tm : nat -> nat) (theta : nat -> tm)
-  (Eq : forall x, funcomp (ren_tm zeta_ty zeta_tm) sigma x = theta x) :
+Lemma up_subst_ren_Tm_Tm (sigma : nat -> Tm) (zeta_Ty : nat -> nat)
+  (zeta_Tm : nat -> nat) (theta : nat -> Tm)
+  (Eq : forall x, funcomp (ren_Tm zeta_Ty zeta_Tm) sigma x = theta x) :
   forall x,
-  funcomp (ren_tm (upRen_tm_ty zeta_ty) (upRen_tm_tm zeta_tm))
-    (up_tm_tm sigma) x =
-  up_tm_tm theta x.
+  funcomp (ren_Tm (upRen_Tm_Ty zeta_Ty) (upRen_Tm_Tm zeta_Tm))
+    (up_Tm_Tm sigma) x =
+  up_Tm_Tm theta x.
 Proof.
 exact (fun n =>
        match n with
        | S n' =>
            eq_trans
-             (compRenRen_tm id shift (upRen_tm_ty zeta_ty)
-                (upRen_tm_tm zeta_tm) (funcomp id zeta_ty)
-                (funcomp shift zeta_tm) (fun x => eq_refl) (fun x => eq_refl)
+             (compRenRen_Tm id shift (upRen_Tm_Ty zeta_Ty)
+                (upRen_Tm_Tm zeta_Tm) (funcomp id zeta_Ty)
+                (funcomp shift zeta_Tm) (fun x => eq_refl) (fun x => eq_refl)
                 (sigma n'))
              (eq_trans
                 (eq_sym
-                   (compRenRen_tm zeta_ty zeta_tm id shift
-                      (funcomp id zeta_ty) (funcomp shift zeta_tm)
+                   (compRenRen_Tm zeta_Ty zeta_Tm id shift
+                      (funcomp id zeta_Ty) (funcomp shift zeta_Tm)
                       (fun x => eq_refl) (fun x => eq_refl) (sigma n')))
-                (ap (ren_tm id shift) (Eq n')))
+                (ap (ren_Tm id shift) (Eq n')))
        | O => eq_refl
        end).
 Qed.
 
-Fixpoint compSubstRen_tm (sigma_ty : nat -> ty) (sigma_tm : nat -> tm)
-(zeta_ty : nat -> nat) (zeta_tm : nat -> nat) (theta_ty : nat -> ty)
-(theta_tm : nat -> tm)
-(Eq_ty : forall x, funcomp (ren_ty zeta_ty) sigma_ty x = theta_ty x)
-(Eq_tm : forall x, funcomp (ren_tm zeta_ty zeta_tm) sigma_tm x = theta_tm x)
-(s : tm) {struct s} :
-ren_tm zeta_ty zeta_tm (subst_tm sigma_ty sigma_tm s) =
-subst_tm theta_ty theta_tm s :=
+Fixpoint compSubstRen_Tm (sigma_Ty : nat -> Ty) (sigma_Tm : nat -> Tm)
+(zeta_Ty : nat -> nat) (zeta_Tm : nat -> nat) (theta_Ty : nat -> Ty)
+(theta_Tm : nat -> Tm)
+(Eq_Ty : forall x, funcomp (ren_Ty zeta_Ty) sigma_Ty x = theta_Ty x)
+(Eq_Tm : forall x, funcomp (ren_Tm zeta_Ty zeta_Tm) sigma_Tm x = theta_Tm x)
+(s : Tm) {struct s} :
+ren_Tm zeta_Ty zeta_Tm (subst_Tm sigma_Ty sigma_Tm s) =
+subst_Tm theta_Ty theta_Tm s :=
   match s with
-  | var_tm s0 => Eq_tm s0
+  | TmVar s0 => Eq_Tm s0
   | TmAbs s0 s1 =>
-      congr_TmAbs (compSubstRen_ty sigma_ty zeta_ty theta_ty Eq_ty s0)
-        (compSubstRen_tm (up_tm_ty sigma_ty) (up_tm_tm sigma_tm)
-           (upRen_tm_ty zeta_ty) (upRen_tm_tm zeta_tm) (up_tm_ty theta_ty)
-           (up_tm_tm theta_tm) (up_subst_ren_tm_ty _ _ _ Eq_ty)
-           (up_subst_ren_tm_tm _ _ _ _ Eq_tm) s1)
+      congr_TmAbs (compSubstRen_Ty sigma_Ty zeta_Ty theta_Ty Eq_Ty s0)
+        (compSubstRen_Tm (up_Tm_Ty sigma_Ty) (up_Tm_Tm sigma_Tm)
+           (upRen_Tm_Ty zeta_Ty) (upRen_Tm_Tm zeta_Tm) (up_Tm_Ty theta_Ty)
+           (up_Tm_Tm theta_Tm) (up_subst_ren_Tm_Ty _ _ _ Eq_Ty)
+           (up_subst_ren_Tm_Tm _ _ _ _ Eq_Tm) s1)
   | TmApp s0 s1 =>
       congr_TmApp
-        (compSubstRen_tm sigma_ty sigma_tm zeta_ty zeta_tm theta_ty theta_tm
-           Eq_ty Eq_tm s0)
-        (compSubstRen_tm sigma_ty sigma_tm zeta_ty zeta_tm theta_ty theta_tm
-           Eq_ty Eq_tm s1)
+        (compSubstRen_Tm sigma_Ty sigma_Tm zeta_Ty zeta_Tm theta_Ty theta_Tm
+           Eq_Ty Eq_Tm s0)
+        (compSubstRen_Tm sigma_Ty sigma_Tm zeta_Ty zeta_Tm theta_Ty theta_Tm
+           Eq_Ty Eq_Tm s1)
   | TmTAbs s0 =>
       congr_TmTAbs
-        (compSubstRen_tm (up_ty_ty sigma_ty) (up_ty_tm sigma_tm)
-           (upRen_ty_ty zeta_ty) (upRen_ty_tm zeta_tm) (up_ty_ty theta_ty)
-           (up_ty_tm theta_tm) (up_subst_ren_ty_ty _ _ _ Eq_ty)
-           (up_subst_ren_ty_tm _ _ _ _ Eq_tm) s0)
+        (compSubstRen_Tm (up_Ty_Ty sigma_Ty) (up_Ty_Tm sigma_Tm)
+           (upRen_Ty_Ty zeta_Ty) (upRen_Ty_Tm zeta_Tm) (up_Ty_Ty theta_Ty)
+           (up_Ty_Tm theta_Tm) (up_subst_ren_Ty_Ty _ _ _ Eq_Ty)
+           (up_subst_ren_Ty_Tm _ _ _ _ Eq_Tm) s0)
   | TmTApp s0 s1 =>
       congr_TmTApp
-        (compSubstRen_tm sigma_ty sigma_tm zeta_ty zeta_tm theta_ty theta_tm
-           Eq_ty Eq_tm s0)
-        (compSubstRen_ty sigma_ty zeta_ty theta_ty Eq_ty s1)
+        (compSubstRen_Tm sigma_Ty sigma_Tm zeta_Ty zeta_Tm theta_Ty theta_Tm
+           Eq_Ty Eq_Tm s0)
+        (compSubstRen_Ty sigma_Ty zeta_Ty theta_Ty Eq_Ty s1)
   | TmTuple s0 =>
       congr_TmTuple
         (list_comp
-           (compSubstRen_tm sigma_ty sigma_tm zeta_ty zeta_tm theta_ty
-              theta_tm Eq_ty Eq_tm)
+           (compSubstRen_Tm sigma_Ty sigma_Tm zeta_Ty zeta_Tm theta_Ty
+              theta_Tm Eq_Ty Eq_Tm)
            s0)
   | TmProj s0 s1 =>
       congr_TmProj (eq_refl s0)
-        (compSubstRen_tm sigma_ty sigma_tm zeta_ty zeta_tm theta_ty theta_tm
-           Eq_ty Eq_tm s1)
+        (compSubstRen_Tm sigma_Ty sigma_Tm zeta_Ty zeta_Tm theta_Ty theta_Tm
+           Eq_Ty Eq_Tm s1)
   | TmInj s0 s1 =>
       congr_TmInj (eq_refl s0)
-        (compSubstRen_tm sigma_ty sigma_tm zeta_ty zeta_tm theta_ty theta_tm
-           Eq_ty Eq_tm s1)
+        (compSubstRen_Tm sigma_Ty sigma_Tm zeta_Ty zeta_Tm theta_Ty theta_Tm
+           Eq_Ty Eq_Tm s1)
   | TmCase s0 s1 =>
       congr_TmCase
-        (compSubstRen_tm sigma_ty sigma_tm zeta_ty zeta_tm theta_ty theta_tm
-           Eq_ty Eq_tm s0)
+        (compSubstRen_Tm sigma_Ty sigma_Tm zeta_Ty zeta_Tm theta_Ty theta_Tm
+           Eq_Ty Eq_Tm s0)
         (list_comp
-           (compSubstRen_tm sigma_ty sigma_tm zeta_ty zeta_tm theta_ty
-              theta_tm Eq_ty Eq_tm)
+           (compSubstRen_Tm sigma_Ty sigma_Tm zeta_Ty zeta_Tm theta_Ty
+              theta_Tm Eq_Ty Eq_Tm)
            s1)
   | TmUnit => congr_TmUnit
   end.
 
-Lemma up_subst_subst_ty_tm (sigma : nat -> tm) (tau_ty : nat -> ty)
-  (tau_tm : nat -> tm) (theta : nat -> tm)
-  (Eq : forall x, funcomp (subst_tm tau_ty tau_tm) sigma x = theta x) :
+Lemma up_subst_subst_Ty_Tm (sigma : nat -> Tm) (tau_Ty : nat -> Ty)
+  (tau_Tm : nat -> Tm) (theta : nat -> Tm)
+  (Eq : forall x, funcomp (subst_Tm tau_Ty tau_Tm) sigma x = theta x) :
   forall x,
-  funcomp (subst_tm (up_ty_ty tau_ty) (up_ty_tm tau_tm)) (up_ty_tm sigma) x =
-  up_ty_tm theta x.
+  funcomp (subst_Tm (up_Ty_Ty tau_Ty) (up_Ty_Tm tau_Tm)) (up_Ty_Tm sigma) x =
+  up_Ty_Tm theta x.
 Proof.
 exact (fun n =>
        eq_trans
-         (compRenSubst_tm shift id (up_ty_ty tau_ty) (up_ty_tm tau_tm)
-            (funcomp (up_ty_ty tau_ty) shift) (funcomp (up_ty_tm tau_tm) id)
+         (compRenSubst_Tm shift id (up_Ty_Ty tau_Ty) (up_Ty_Tm tau_Tm)
+            (funcomp (up_Ty_Ty tau_Ty) shift) (funcomp (up_Ty_Tm tau_Tm) id)
             (fun x => eq_refl) (fun x => eq_refl) (sigma n))
          (eq_trans
             (eq_sym
-               (compSubstRen_tm tau_ty tau_tm shift id
-                  (funcomp (ren_ty shift) tau_ty)
-                  (funcomp (ren_tm shift id) tau_tm) (fun x => eq_refl)
+               (compSubstRen_Tm tau_Ty tau_Tm shift id
+                  (funcomp (ren_Ty shift) tau_Ty)
+                  (funcomp (ren_Tm shift id) tau_Tm) (fun x => eq_refl)
                   (fun x => eq_refl) (sigma n)))
-            (ap (ren_tm shift id) (Eq n)))).
+            (ap (ren_Tm shift id) (Eq n)))).
 Qed.
 
-Lemma up_subst_subst_tm_ty (sigma : nat -> ty) (tau_ty : nat -> ty)
-  (theta : nat -> ty)
-  (Eq : forall x, funcomp (subst_ty tau_ty) sigma x = theta x) :
+Lemma up_subst_subst_Tm_Ty (sigma : nat -> Ty) (tau_Ty : nat -> Ty)
+  (theta : nat -> Ty)
+  (Eq : forall x, funcomp (subst_Ty tau_Ty) sigma x = theta x) :
   forall x,
-  funcomp (subst_ty (up_tm_ty tau_ty)) (up_tm_ty sigma) x = up_tm_ty theta x.
+  funcomp (subst_Ty (up_Tm_Ty tau_Ty)) (up_Tm_Ty sigma) x = up_Tm_Ty theta x.
 Proof.
 exact (fun n =>
        eq_trans
-         (compRenSubst_ty id (up_tm_ty tau_ty) (funcomp (up_tm_ty tau_ty) id)
+         (compRenSubst_Ty id (up_Tm_Ty tau_Ty) (funcomp (up_Tm_Ty tau_Ty) id)
             (fun x => eq_refl) (sigma n))
          (eq_trans
             (eq_sym
-               (compSubstRen_ty tau_ty id (funcomp (ren_ty id) tau_ty)
+               (compSubstRen_Ty tau_Ty id (funcomp (ren_Ty id) tau_Ty)
                   (fun x => eq_refl) (sigma n)))
-            (ap (ren_ty id) (Eq n)))).
+            (ap (ren_Ty id) (Eq n)))).
 Qed.
 
-Lemma up_subst_subst_tm_tm (sigma : nat -> tm) (tau_ty : nat -> ty)
-  (tau_tm : nat -> tm) (theta : nat -> tm)
-  (Eq : forall x, funcomp (subst_tm tau_ty tau_tm) sigma x = theta x) :
+Lemma up_subst_subst_Tm_Tm (sigma : nat -> Tm) (tau_Ty : nat -> Ty)
+  (tau_Tm : nat -> Tm) (theta : nat -> Tm)
+  (Eq : forall x, funcomp (subst_Tm tau_Ty tau_Tm) sigma x = theta x) :
   forall x,
-  funcomp (subst_tm (up_tm_ty tau_ty) (up_tm_tm tau_tm)) (up_tm_tm sigma) x =
-  up_tm_tm theta x.
+  funcomp (subst_Tm (up_Tm_Ty tau_Ty) (up_Tm_Tm tau_Tm)) (up_Tm_Tm sigma) x =
+  up_Tm_Tm theta x.
 Proof.
 exact (fun n =>
        match n with
        | S n' =>
            eq_trans
-             (compRenSubst_tm id shift (up_tm_ty tau_ty) (up_tm_tm tau_tm)
-                (funcomp (up_tm_ty tau_ty) id)
-                (funcomp (up_tm_tm tau_tm) shift) (fun x => eq_refl)
+             (compRenSubst_Tm id shift (up_Tm_Ty tau_Ty) (up_Tm_Tm tau_Tm)
+                (funcomp (up_Tm_Ty tau_Ty) id)
+                (funcomp (up_Tm_Tm tau_Tm) shift) (fun x => eq_refl)
                 (fun x => eq_refl) (sigma n'))
              (eq_trans
                 (eq_sym
-                   (compSubstRen_tm tau_ty tau_tm id shift
-                      (funcomp (ren_ty id) tau_ty)
-                      (funcomp (ren_tm id shift) tau_tm) (fun x => eq_refl)
+                   (compSubstRen_Tm tau_Ty tau_Tm id shift
+                      (funcomp (ren_Ty id) tau_Ty)
+                      (funcomp (ren_Tm id shift) tau_Tm) (fun x => eq_refl)
                       (fun x => eq_refl) (sigma n')))
-                (ap (ren_tm id shift) (Eq n')))
+                (ap (ren_Tm id shift) (Eq n')))
        | O => eq_refl
        end).
 Qed.
 
-Fixpoint compSubstSubst_tm (sigma_ty : nat -> ty) (sigma_tm : nat -> tm)
-(tau_ty : nat -> ty) (tau_tm : nat -> tm) (theta_ty : nat -> ty)
-(theta_tm : nat -> tm)
-(Eq_ty : forall x, funcomp (subst_ty tau_ty) sigma_ty x = theta_ty x)
-(Eq_tm : forall x, funcomp (subst_tm tau_ty tau_tm) sigma_tm x = theta_tm x)
-(s : tm) {struct s} :
-subst_tm tau_ty tau_tm (subst_tm sigma_ty sigma_tm s) =
-subst_tm theta_ty theta_tm s :=
+Fixpoint compSubstSubst_Tm (sigma_Ty : nat -> Ty) (sigma_Tm : nat -> Tm)
+(tau_Ty : nat -> Ty) (tau_Tm : nat -> Tm) (theta_Ty : nat -> Ty)
+(theta_Tm : nat -> Tm)
+(Eq_Ty : forall x, funcomp (subst_Ty tau_Ty) sigma_Ty x = theta_Ty x)
+(Eq_Tm : forall x, funcomp (subst_Tm tau_Ty tau_Tm) sigma_Tm x = theta_Tm x)
+(s : Tm) {struct s} :
+subst_Tm tau_Ty tau_Tm (subst_Tm sigma_Ty sigma_Tm s) =
+subst_Tm theta_Ty theta_Tm s :=
   match s with
-  | var_tm s0 => Eq_tm s0
+  | TmVar s0 => Eq_Tm s0
   | TmAbs s0 s1 =>
-      congr_TmAbs (compSubstSubst_ty sigma_ty tau_ty theta_ty Eq_ty s0)
-        (compSubstSubst_tm (up_tm_ty sigma_ty) (up_tm_tm sigma_tm)
-           (up_tm_ty tau_ty) (up_tm_tm tau_tm) (up_tm_ty theta_ty)
-           (up_tm_tm theta_tm) (up_subst_subst_tm_ty _ _ _ Eq_ty)
-           (up_subst_subst_tm_tm _ _ _ _ Eq_tm) s1)
+      congr_TmAbs (compSubstSubst_Ty sigma_Ty tau_Ty theta_Ty Eq_Ty s0)
+        (compSubstSubst_Tm (up_Tm_Ty sigma_Ty) (up_Tm_Tm sigma_Tm)
+           (up_Tm_Ty tau_Ty) (up_Tm_Tm tau_Tm) (up_Tm_Ty theta_Ty)
+           (up_Tm_Tm theta_Tm) (up_subst_subst_Tm_Ty _ _ _ Eq_Ty)
+           (up_subst_subst_Tm_Tm _ _ _ _ Eq_Tm) s1)
   | TmApp s0 s1 =>
       congr_TmApp
-        (compSubstSubst_tm sigma_ty sigma_tm tau_ty tau_tm theta_ty theta_tm
-           Eq_ty Eq_tm s0)
-        (compSubstSubst_tm sigma_ty sigma_tm tau_ty tau_tm theta_ty theta_tm
-           Eq_ty Eq_tm s1)
+        (compSubstSubst_Tm sigma_Ty sigma_Tm tau_Ty tau_Tm theta_Ty theta_Tm
+           Eq_Ty Eq_Tm s0)
+        (compSubstSubst_Tm sigma_Ty sigma_Tm tau_Ty tau_Tm theta_Ty theta_Tm
+           Eq_Ty Eq_Tm s1)
   | TmTAbs s0 =>
       congr_TmTAbs
-        (compSubstSubst_tm (up_ty_ty sigma_ty) (up_ty_tm sigma_tm)
-           (up_ty_ty tau_ty) (up_ty_tm tau_tm) (up_ty_ty theta_ty)
-           (up_ty_tm theta_tm) (up_subst_subst_ty_ty _ _ _ Eq_ty)
-           (up_subst_subst_ty_tm _ _ _ _ Eq_tm) s0)
+        (compSubstSubst_Tm (up_Ty_Ty sigma_Ty) (up_Ty_Tm sigma_Tm)
+           (up_Ty_Ty tau_Ty) (up_Ty_Tm tau_Tm) (up_Ty_Ty theta_Ty)
+           (up_Ty_Tm theta_Tm) (up_subst_subst_Ty_Ty _ _ _ Eq_Ty)
+           (up_subst_subst_Ty_Tm _ _ _ _ Eq_Tm) s0)
   | TmTApp s0 s1 =>
       congr_TmTApp
-        (compSubstSubst_tm sigma_ty sigma_tm tau_ty tau_tm theta_ty theta_tm
-           Eq_ty Eq_tm s0)
-        (compSubstSubst_ty sigma_ty tau_ty theta_ty Eq_ty s1)
+        (compSubstSubst_Tm sigma_Ty sigma_Tm tau_Ty tau_Tm theta_Ty theta_Tm
+           Eq_Ty Eq_Tm s0)
+        (compSubstSubst_Ty sigma_Ty tau_Ty theta_Ty Eq_Ty s1)
   | TmTuple s0 =>
       congr_TmTuple
         (list_comp
-           (compSubstSubst_tm sigma_ty sigma_tm tau_ty tau_tm theta_ty
-              theta_tm Eq_ty Eq_tm)
+           (compSubstSubst_Tm sigma_Ty sigma_Tm tau_Ty tau_Tm theta_Ty
+              theta_Tm Eq_Ty Eq_Tm)
            s0)
   | TmProj s0 s1 =>
       congr_TmProj (eq_refl s0)
-        (compSubstSubst_tm sigma_ty sigma_tm tau_ty tau_tm theta_ty theta_tm
-           Eq_ty Eq_tm s1)
+        (compSubstSubst_Tm sigma_Ty sigma_Tm tau_Ty tau_Tm theta_Ty theta_Tm
+           Eq_Ty Eq_Tm s1)
   | TmInj s0 s1 =>
       congr_TmInj (eq_refl s0)
-        (compSubstSubst_tm sigma_ty sigma_tm tau_ty tau_tm theta_ty theta_tm
-           Eq_ty Eq_tm s1)
+        (compSubstSubst_Tm sigma_Ty sigma_Tm tau_Ty tau_Tm theta_Ty theta_Tm
+           Eq_Ty Eq_Tm s1)
   | TmCase s0 s1 =>
       congr_TmCase
-        (compSubstSubst_tm sigma_ty sigma_tm tau_ty tau_tm theta_ty theta_tm
-           Eq_ty Eq_tm s0)
+        (compSubstSubst_Tm sigma_Ty sigma_Tm tau_Ty tau_Tm theta_Ty theta_Tm
+           Eq_Ty Eq_Tm s0)
         (list_comp
-           (compSubstSubst_tm sigma_ty sigma_tm tau_ty tau_tm theta_ty
-              theta_tm Eq_ty Eq_tm)
+           (compSubstSubst_Tm sigma_Ty sigma_Tm tau_Ty tau_Tm theta_Ty
+              theta_Tm Eq_Ty Eq_Tm)
            s1)
   | TmUnit => congr_TmUnit
   end.
 
-Lemma renRen_tm (xi_ty : nat -> nat) (xi_tm : nat -> nat)
-  (zeta_ty : nat -> nat) (zeta_tm : nat -> nat) (s : tm) :
-  ren_tm zeta_ty zeta_tm (ren_tm xi_ty xi_tm s) =
-  ren_tm (funcomp zeta_ty xi_ty) (funcomp zeta_tm xi_tm) s.
+Lemma renRen_Tm (xi_Ty : nat -> nat) (xi_Tm : nat -> nat)
+  (zeta_Ty : nat -> nat) (zeta_Tm : nat -> nat) (s : Tm) :
+  ren_Tm zeta_Ty zeta_Tm (ren_Tm xi_Ty xi_Tm s) =
+  ren_Tm (funcomp zeta_Ty xi_Ty) (funcomp zeta_Tm xi_Tm) s.
 Proof.
-exact (compRenRen_tm xi_ty xi_tm zeta_ty zeta_tm _ _ (fun n => eq_refl)
+exact (compRenRen_Tm xi_Ty xi_Tm zeta_Ty zeta_Tm _ _ (fun n => eq_refl)
          (fun n => eq_refl) s).
 Qed.
 
-Lemma renRen'_tm_pointwise (xi_ty : nat -> nat) (xi_tm : nat -> nat)
-  (zeta_ty : nat -> nat) (zeta_tm : nat -> nat) :
+Lemma renRen'_Tm_pointwise (xi_Ty : nat -> nat) (xi_Tm : nat -> nat)
+  (zeta_Ty : nat -> nat) (zeta_Tm : nat -> nat) :
   pointwise_relation _ eq
-    (funcomp (ren_tm zeta_ty zeta_tm) (ren_tm xi_ty xi_tm))
-    (ren_tm (funcomp zeta_ty xi_ty) (funcomp zeta_tm xi_tm)).
+    (funcomp (ren_Tm zeta_Ty zeta_Tm) (ren_Tm xi_Ty xi_Tm))
+    (ren_Tm (funcomp zeta_Ty xi_Ty) (funcomp zeta_Tm xi_Tm)).
 Proof.
 exact (fun s =>
-       compRenRen_tm xi_ty xi_tm zeta_ty zeta_tm _ _ (fun n => eq_refl)
+       compRenRen_Tm xi_Ty xi_Tm zeta_Ty zeta_Tm _ _ (fun n => eq_refl)
          (fun n => eq_refl) s).
 Qed.
 
-Lemma renSubst_tm (xi_ty : nat -> nat) (xi_tm : nat -> nat)
-  (tau_ty : nat -> ty) (tau_tm : nat -> tm) (s : tm) :
-  subst_tm tau_ty tau_tm (ren_tm xi_ty xi_tm s) =
-  subst_tm (funcomp tau_ty xi_ty) (funcomp tau_tm xi_tm) s.
+Lemma renSubst_Tm (xi_Ty : nat -> nat) (xi_Tm : nat -> nat)
+  (tau_Ty : nat -> Ty) (tau_Tm : nat -> Tm) (s : Tm) :
+  subst_Tm tau_Ty tau_Tm (ren_Tm xi_Ty xi_Tm s) =
+  subst_Tm (funcomp tau_Ty xi_Ty) (funcomp tau_Tm xi_Tm) s.
 Proof.
-exact (compRenSubst_tm xi_ty xi_tm tau_ty tau_tm _ _ (fun n => eq_refl)
+exact (compRenSubst_Tm xi_Ty xi_Tm tau_Ty tau_Tm _ _ (fun n => eq_refl)
          (fun n => eq_refl) s).
 Qed.
 
-Lemma renSubst_tm_pointwise (xi_ty : nat -> nat) (xi_tm : nat -> nat)
-  (tau_ty : nat -> ty) (tau_tm : nat -> tm) :
+Lemma renSubst_Tm_pointwise (xi_Ty : nat -> nat) (xi_Tm : nat -> nat)
+  (tau_Ty : nat -> Ty) (tau_Tm : nat -> Tm) :
   pointwise_relation _ eq
-    (funcomp (subst_tm tau_ty tau_tm) (ren_tm xi_ty xi_tm))
-    (subst_tm (funcomp tau_ty xi_ty) (funcomp tau_tm xi_tm)).
+    (funcomp (subst_Tm tau_Ty tau_Tm) (ren_Tm xi_Ty xi_Tm))
+    (subst_Tm (funcomp tau_Ty xi_Ty) (funcomp tau_Tm xi_Tm)).
 Proof.
 exact (fun s =>
-       compRenSubst_tm xi_ty xi_tm tau_ty tau_tm _ _ (fun n => eq_refl)
+       compRenSubst_Tm xi_Ty xi_Tm tau_Ty tau_Tm _ _ (fun n => eq_refl)
          (fun n => eq_refl) s).
 Qed.
 
-Lemma substRen_tm (sigma_ty : nat -> ty) (sigma_tm : nat -> tm)
-  (zeta_ty : nat -> nat) (zeta_tm : nat -> nat) (s : tm) :
-  ren_tm zeta_ty zeta_tm (subst_tm sigma_ty sigma_tm s) =
-  subst_tm (funcomp (ren_ty zeta_ty) sigma_ty)
-    (funcomp (ren_tm zeta_ty zeta_tm) sigma_tm) s.
+Lemma substRen_Tm (sigma_Ty : nat -> Ty) (sigma_Tm : nat -> Tm)
+  (zeta_Ty : nat -> nat) (zeta_Tm : nat -> nat) (s : Tm) :
+  ren_Tm zeta_Ty zeta_Tm (subst_Tm sigma_Ty sigma_Tm s) =
+  subst_Tm (funcomp (ren_Ty zeta_Ty) sigma_Ty)
+    (funcomp (ren_Tm zeta_Ty zeta_Tm) sigma_Tm) s.
 Proof.
-exact (compSubstRen_tm sigma_ty sigma_tm zeta_ty zeta_tm _ _
+exact (compSubstRen_Tm sigma_Ty sigma_Tm zeta_Ty zeta_Tm _ _
          (fun n => eq_refl) (fun n => eq_refl) s).
 Qed.
 
-Lemma substRen_tm_pointwise (sigma_ty : nat -> ty) (sigma_tm : nat -> tm)
-  (zeta_ty : nat -> nat) (zeta_tm : nat -> nat) :
+Lemma substRen_Tm_pointwise (sigma_Ty : nat -> Ty) (sigma_Tm : nat -> Tm)
+  (zeta_Ty : nat -> nat) (zeta_Tm : nat -> nat) :
   pointwise_relation _ eq
-    (funcomp (ren_tm zeta_ty zeta_tm) (subst_tm sigma_ty sigma_tm))
-    (subst_tm (funcomp (ren_ty zeta_ty) sigma_ty)
-       (funcomp (ren_tm zeta_ty zeta_tm) sigma_tm)).
+    (funcomp (ren_Tm zeta_Ty zeta_Tm) (subst_Tm sigma_Ty sigma_Tm))
+    (subst_Tm (funcomp (ren_Ty zeta_Ty) sigma_Ty)
+       (funcomp (ren_Tm zeta_Ty zeta_Tm) sigma_Tm)).
 Proof.
 exact (fun s =>
-       compSubstRen_tm sigma_ty sigma_tm zeta_ty zeta_tm _ _
+       compSubstRen_Tm sigma_Ty sigma_Tm zeta_Ty zeta_Tm _ _
          (fun n => eq_refl) (fun n => eq_refl) s).
 Qed.
 
-Lemma substSubst_tm (sigma_ty : nat -> ty) (sigma_tm : nat -> tm)
-  (tau_ty : nat -> ty) (tau_tm : nat -> tm) (s : tm) :
-  subst_tm tau_ty tau_tm (subst_tm sigma_ty sigma_tm s) =
-  subst_tm (funcomp (subst_ty tau_ty) sigma_ty)
-    (funcomp (subst_tm tau_ty tau_tm) sigma_tm) s.
+Lemma substSubst_Tm (sigma_Ty : nat -> Ty) (sigma_Tm : nat -> Tm)
+  (tau_Ty : nat -> Ty) (tau_Tm : nat -> Tm) (s : Tm) :
+  subst_Tm tau_Ty tau_Tm (subst_Tm sigma_Ty sigma_Tm s) =
+  subst_Tm (funcomp (subst_Ty tau_Ty) sigma_Ty)
+    (funcomp (subst_Tm tau_Ty tau_Tm) sigma_Tm) s.
 Proof.
-exact (compSubstSubst_tm sigma_ty sigma_tm tau_ty tau_tm _ _
+exact (compSubstSubst_Tm sigma_Ty sigma_Tm tau_Ty tau_Tm _ _
          (fun n => eq_refl) (fun n => eq_refl) s).
 Qed.
 
-Lemma substSubst_tm_pointwise (sigma_ty : nat -> ty) (sigma_tm : nat -> tm)
-  (tau_ty : nat -> ty) (tau_tm : nat -> tm) :
+Lemma substSubst_Tm_pointwise (sigma_Ty : nat -> Ty) (sigma_Tm : nat -> Tm)
+  (tau_Ty : nat -> Ty) (tau_Tm : nat -> Tm) :
   pointwise_relation _ eq
-    (funcomp (subst_tm tau_ty tau_tm) (subst_tm sigma_ty sigma_tm))
-    (subst_tm (funcomp (subst_ty tau_ty) sigma_ty)
-       (funcomp (subst_tm tau_ty tau_tm) sigma_tm)).
+    (funcomp (subst_Tm tau_Ty tau_Tm) (subst_Tm sigma_Ty sigma_Tm))
+    (subst_Tm (funcomp (subst_Ty tau_Ty) sigma_Ty)
+       (funcomp (subst_Tm tau_Ty tau_Tm) sigma_Tm)).
 Proof.
 exact (fun s =>
-       compSubstSubst_tm sigma_ty sigma_tm tau_ty tau_tm _ _
+       compSubstSubst_Tm sigma_Ty sigma_Tm tau_Ty tau_Tm _ _
          (fun n => eq_refl) (fun n => eq_refl) s).
 Qed.
 
-Lemma rinstInst_up_ty_tm (xi : nat -> nat) (sigma : nat -> tm)
-  (Eq : forall x, funcomp (var_tm) xi x = sigma x) :
-  forall x, funcomp (var_tm) (upRen_ty_tm xi) x = up_ty_tm sigma x.
+Lemma rinstInst_up_Ty_Tm (xi : nat -> nat) (sigma : nat -> Tm)
+  (Eq : forall x, funcomp (TmVar) xi x = sigma x) :
+  forall x, funcomp (TmVar) (upRen_Ty_Tm xi) x = up_Ty_Tm sigma x.
 Proof.
-exact (fun n => ap (ren_tm shift id) (Eq n)).
+exact (fun n => ap (ren_Tm shift id) (Eq n)).
 Qed.
 
-Lemma rinstInst_up_tm_ty (xi : nat -> nat) (sigma : nat -> ty)
-  (Eq : forall x, funcomp (var_ty) xi x = sigma x) :
-  forall x, funcomp (var_ty) (upRen_tm_ty xi) x = up_tm_ty sigma x.
+Lemma rinstInst_up_Tm_Ty (xi : nat -> nat) (sigma : nat -> Ty)
+  (Eq : forall x, funcomp (TyVar) xi x = sigma x) :
+  forall x, funcomp (TyVar) (upRen_Tm_Ty xi) x = up_Tm_Ty sigma x.
 Proof.
-exact (fun n => ap (ren_ty id) (Eq n)).
+exact (fun n => ap (ren_Ty id) (Eq n)).
 Qed.
 
-Lemma rinstInst_up_tm_tm (xi : nat -> nat) (sigma : nat -> tm)
-  (Eq : forall x, funcomp (var_tm) xi x = sigma x) :
-  forall x, funcomp (var_tm) (upRen_tm_tm xi) x = up_tm_tm sigma x.
+Lemma rinstInst_up_Tm_Tm (xi : nat -> nat) (sigma : nat -> Tm)
+  (Eq : forall x, funcomp (TmVar) xi x = sigma x) :
+  forall x, funcomp (TmVar) (upRen_Tm_Tm xi) x = up_Tm_Tm sigma x.
 Proof.
 exact (fun n =>
        match n with
-       | S n' => ap (ren_tm id shift) (Eq n')
+       | S n' => ap (ren_Tm id shift) (Eq n')
        | O => eq_refl
        end).
 Qed.
 
-Fixpoint rinst_inst_tm (xi_ty : nat -> nat) (xi_tm : nat -> nat)
-(sigma_ty : nat -> ty) (sigma_tm : nat -> tm)
-(Eq_ty : forall x, funcomp (var_ty) xi_ty x = sigma_ty x)
-(Eq_tm : forall x, funcomp (var_tm) xi_tm x = sigma_tm x) (s : tm) {struct s}
+Fixpoint rinst_inst_Tm (xi_Ty : nat -> nat) (xi_Tm : nat -> nat)
+(sigma_Ty : nat -> Ty) (sigma_Tm : nat -> Tm)
+(Eq_Ty : forall x, funcomp (TyVar) xi_Ty x = sigma_Ty x)
+(Eq_Tm : forall x, funcomp (TmVar) xi_Tm x = sigma_Tm x) (s : Tm) {struct s}
    :
-ren_tm xi_ty xi_tm s = subst_tm sigma_ty sigma_tm s :=
+ren_Tm xi_Ty xi_Tm s = subst_Tm sigma_Ty sigma_Tm s :=
   match s with
-  | var_tm s0 => Eq_tm s0
+  | TmVar s0 => Eq_Tm s0
   | TmAbs s0 s1 =>
-      congr_TmAbs (rinst_inst_ty xi_ty sigma_ty Eq_ty s0)
-        (rinst_inst_tm (upRen_tm_ty xi_ty) (upRen_tm_tm xi_tm)
-           (up_tm_ty sigma_ty) (up_tm_tm sigma_tm)
-           (rinstInst_up_tm_ty _ _ Eq_ty) (rinstInst_up_tm_tm _ _ Eq_tm) s1)
+      congr_TmAbs (rinst_inst_Ty xi_Ty sigma_Ty Eq_Ty s0)
+        (rinst_inst_Tm (upRen_Tm_Ty xi_Ty) (upRen_Tm_Tm xi_Tm)
+           (up_Tm_Ty sigma_Ty) (up_Tm_Tm sigma_Tm)
+           (rinstInst_up_Tm_Ty _ _ Eq_Ty) (rinstInst_up_Tm_Tm _ _ Eq_Tm) s1)
   | TmApp s0 s1 =>
       congr_TmApp
-        (rinst_inst_tm xi_ty xi_tm sigma_ty sigma_tm Eq_ty Eq_tm s0)
-        (rinst_inst_tm xi_ty xi_tm sigma_ty sigma_tm Eq_ty Eq_tm s1)
+        (rinst_inst_Tm xi_Ty xi_Tm sigma_Ty sigma_Tm Eq_Ty Eq_Tm s0)
+        (rinst_inst_Tm xi_Ty xi_Tm sigma_Ty sigma_Tm Eq_Ty Eq_Tm s1)
   | TmTAbs s0 =>
       congr_TmTAbs
-        (rinst_inst_tm (upRen_ty_ty xi_ty) (upRen_ty_tm xi_tm)
-           (up_ty_ty sigma_ty) (up_ty_tm sigma_tm)
-           (rinstInst_up_ty_ty _ _ Eq_ty) (rinstInst_up_ty_tm _ _ Eq_tm) s0)
+        (rinst_inst_Tm (upRen_Ty_Ty xi_Ty) (upRen_Ty_Tm xi_Tm)
+           (up_Ty_Ty sigma_Ty) (up_Ty_Tm sigma_Tm)
+           (rinstInst_up_Ty_Ty _ _ Eq_Ty) (rinstInst_up_Ty_Tm _ _ Eq_Tm) s0)
   | TmTApp s0 s1 =>
       congr_TmTApp
-        (rinst_inst_tm xi_ty xi_tm sigma_ty sigma_tm Eq_ty Eq_tm s0)
-        (rinst_inst_ty xi_ty sigma_ty Eq_ty s1)
+        (rinst_inst_Tm xi_Ty xi_Tm sigma_Ty sigma_Tm Eq_Ty Eq_Tm s0)
+        (rinst_inst_Ty xi_Ty sigma_Ty Eq_Ty s1)
   | TmTuple s0 =>
       congr_TmTuple
-        (list_ext (rinst_inst_tm xi_ty xi_tm sigma_ty sigma_tm Eq_ty Eq_tm)
+        (list_ext (rinst_inst_Tm xi_Ty xi_Tm sigma_Ty sigma_Tm Eq_Ty Eq_Tm)
            s0)
   | TmProj s0 s1 =>
       congr_TmProj (eq_refl s0)
-        (rinst_inst_tm xi_ty xi_tm sigma_ty sigma_tm Eq_ty Eq_tm s1)
+        (rinst_inst_Tm xi_Ty xi_Tm sigma_Ty sigma_Tm Eq_Ty Eq_Tm s1)
   | TmInj s0 s1 =>
       congr_TmInj (eq_refl s0)
-        (rinst_inst_tm xi_ty xi_tm sigma_ty sigma_tm Eq_ty Eq_tm s1)
+        (rinst_inst_Tm xi_Ty xi_Tm sigma_Ty sigma_Tm Eq_Ty Eq_Tm s1)
   | TmCase s0 s1 =>
       congr_TmCase
-        (rinst_inst_tm xi_ty xi_tm sigma_ty sigma_tm Eq_ty Eq_tm s0)
-        (list_ext (rinst_inst_tm xi_ty xi_tm sigma_ty sigma_tm Eq_ty Eq_tm)
+        (rinst_inst_Tm xi_Ty xi_Tm sigma_Ty sigma_Tm Eq_Ty Eq_Tm s0)
+        (list_ext (rinst_inst_Tm xi_Ty xi_Tm sigma_Ty sigma_Tm Eq_Ty Eq_Tm)
            s1)
   | TmUnit => congr_TmUnit
   end.
 
-Lemma rinstInst'_tm (xi_ty : nat -> nat) (xi_tm : nat -> nat) (s : tm) :
-  ren_tm xi_ty xi_tm s =
-  subst_tm (funcomp (var_ty) xi_ty) (funcomp (var_tm) xi_tm) s.
+Lemma rinstInst'_Tm (xi_Ty : nat -> nat) (xi_Tm : nat -> nat) (s : Tm) :
+  ren_Tm xi_Ty xi_Tm s =
+  subst_Tm (funcomp (TyVar) xi_Ty) (funcomp (TmVar) xi_Tm) s.
 Proof.
-exact (rinst_inst_tm xi_ty xi_tm _ _ (fun n => eq_refl) (fun n => eq_refl) s).
+exact (rinst_inst_Tm xi_Ty xi_Tm _ _ (fun n => eq_refl) (fun n => eq_refl) s).
 Qed.
 
-Lemma rinstInst'_tm_pointwise (xi_ty : nat -> nat) (xi_tm : nat -> nat) :
-  pointwise_relation _ eq (ren_tm xi_ty xi_tm)
-    (subst_tm (funcomp (var_ty) xi_ty) (funcomp (var_tm) xi_tm)).
-Proof.
-exact (fun s =>
-       rinst_inst_tm xi_ty xi_tm _ _ (fun n => eq_refl) (fun n => eq_refl) s).
-Qed.
-
-Lemma instId'_tm (s : tm) : subst_tm (var_ty) (var_tm) s = s.
-Proof.
-exact (idSubst_tm (var_ty) (var_tm) (fun n => eq_refl) (fun n => eq_refl) s).
-Qed.
-
-Lemma instId'_tm_pointwise :
-  pointwise_relation _ eq (subst_tm (var_ty) (var_tm)) id.
+Lemma rinstInst'_Tm_pointwise (xi_Ty : nat -> nat) (xi_Tm : nat -> nat) :
+  pointwise_relation _ eq (ren_Tm xi_Ty xi_Tm)
+    (subst_Tm (funcomp (TyVar) xi_Ty) (funcomp (TmVar) xi_Tm)).
 Proof.
 exact (fun s =>
-       idSubst_tm (var_ty) (var_tm) (fun n => eq_refl) (fun n => eq_refl) s).
+       rinst_inst_Tm xi_Ty xi_Tm _ _ (fun n => eq_refl) (fun n => eq_refl) s).
 Qed.
 
-Lemma rinstId'_tm (s : tm) : ren_tm id id s = s.
+Lemma instId'_Tm (s : Tm) : subst_Tm (TyVar) (TmVar) s = s.
 Proof.
-exact (eq_ind_r (fun t => t = s) (instId'_tm s) (rinstInst'_tm id id s)).
+exact (idSubst_Tm (TyVar) (TmVar) (fun n => eq_refl) (fun n => eq_refl) s).
 Qed.
 
-Lemma rinstId'_tm_pointwise : pointwise_relation _ eq (@ren_tm id id) id.
+Lemma instId'_Tm_pointwise :
+  pointwise_relation _ eq (subst_Tm (TyVar) (TmVar)) id.
 Proof.
 exact (fun s =>
-       eq_ind_r (fun t => t = s) (instId'_tm s) (rinstInst'_tm id id s)).
+       idSubst_Tm (TyVar) (TmVar) (fun n => eq_refl) (fun n => eq_refl) s).
 Qed.
 
-Lemma varL'_tm (sigma_ty : nat -> ty) (sigma_tm : nat -> tm) (x : nat) :
-  subst_tm sigma_ty sigma_tm (var_tm x) = sigma_tm x.
+Lemma rinstId'_Tm (s : Tm) : ren_Tm id id s = s.
+Proof.
+exact (eq_ind_r (fun t => t = s) (instId'_Tm s) (rinstInst'_Tm id id s)).
+Qed.
+
+Lemma rinstId'_Tm_pointwise : pointwise_relation _ eq (@ren_Tm id id) id.
+Proof.
+exact (fun s =>
+       eq_ind_r (fun t => t = s) (instId'_Tm s) (rinstInst'_Tm id id s)).
+Qed.
+
+Lemma varL'_Tm (sigma_Ty : nat -> Ty) (sigma_Tm : nat -> Tm) (x : nat) :
+  subst_Tm sigma_Ty sigma_Tm (TmVar x) = sigma_Tm x.
 Proof.
 exact (eq_refl).
 Qed.
 
-Lemma varL'_tm_pointwise (sigma_ty : nat -> ty) (sigma_tm : nat -> tm) :
-  pointwise_relation _ eq (funcomp (subst_tm sigma_ty sigma_tm) (var_tm))
-    sigma_tm.
+Lemma varL'_Tm_pointwise (sigma_Ty : nat -> Ty) (sigma_Tm : nat -> Tm) :
+  pointwise_relation _ eq (funcomp (subst_Tm sigma_Ty sigma_Tm) (TmVar))
+    sigma_Tm.
 Proof.
 exact (fun x => eq_refl).
 Qed.
 
-Lemma varLRen'_tm (xi_ty : nat -> nat) (xi_tm : nat -> nat) (x : nat) :
-  ren_tm xi_ty xi_tm (var_tm x) = var_tm (xi_tm x).
+Lemma varLRen'_Tm (xi_Ty : nat -> nat) (xi_Tm : nat -> nat) (x : nat) :
+  ren_Tm xi_Ty xi_Tm (TmVar x) = TmVar (xi_Tm x).
 Proof.
 exact (eq_refl).
 Qed.
 
-Lemma varLRen'_tm_pointwise (xi_ty : nat -> nat) (xi_tm : nat -> nat) :
-  pointwise_relation _ eq (funcomp (ren_tm xi_ty xi_tm) (var_tm))
-    (funcomp (var_tm) xi_tm).
+Lemma varLRen'_Tm_pointwise (xi_Ty : nat -> nat) (xi_Tm : nat -> nat) :
+  pointwise_relation _ eq (funcomp (ren_Tm xi_Ty xi_Tm) (TmVar))
+    (funcomp (TmVar) xi_Tm).
 Proof.
 exact (fun x => eq_refl).
 Qed.
 
-Class Up_tm X Y :=
-    up_tm : X -> Y.
+Class Up_Tm X Y :=
+    up_Tm : X -> Y.
 
-Class Up_ty X Y :=
-    up_ty : X -> Y.
+Class Up_Ty X Y :=
+    up_Ty : X -> Y.
 
-#[global] Instance Subst_tm : (Subst2 _ _ _ _) := @subst_tm.
+#[global] Instance Subst_Tm : (Subst2 _ _ _ _) := @subst_Tm.
 
-#[global] Instance Up_tm_tm : (Up_tm _ _) := @up_tm_tm.
+#[global] Instance Up_Tm_Tm : (Up_Tm _ _) := @up_Tm_Tm.
 
-#[global] Instance Up_tm_ty : (Up_ty _ _) := @up_tm_ty.
+#[global] Instance Up_Tm_Ty : (Up_Ty _ _) := @up_Tm_Ty.
 
-#[global] Instance Up_ty_tm : (Up_tm _ _) := @up_ty_tm.
+#[global] Instance Up_Ty_Tm : (Up_Tm _ _) := @up_Ty_Tm.
 
-#[global] Instance Ren_tm : (Ren2 _ _ _ _) := @ren_tm.
+#[global] Instance Ren_Tm : (Ren2 _ _ _ _) := @ren_Tm.
 
-#[global] Instance VarInstance_tm : (Var _ _) := @var_tm.
+#[global] Instance VarInstance_Tm : (Var _ _) := @TmVar.
 
-#[global] Instance Subst_ty : (Subst1 _ _ _) := @subst_ty.
+#[global] Instance Subst_Ty : (Subst1 _ _ _) := @subst_Ty.
 
-#[global] Instance Up_ty_ty : (Up_ty _ _) := @up_ty_ty.
+#[global] Instance Up_Ty_Ty : (Up_Ty _ _) := @up_Ty_Ty.
 
-#[global] Instance Ren_ty : (Ren1 _ _ _) := @ren_ty.
-
-#[global]
-Instance VarInstance_ty : (Var _ _) := @var_ty.
-
-Notation "s [ sigma_ty ; sigma_tm ]" := (subst_tm sigma_ty sigma_tm s)
-( at level 7, left associativity, only printing)  : subst_scope.
-
-Notation "↑__tm" := up_tm (only printing)  : subst_scope.
-
-Notation "↑__tm" := up_tm_tm (only printing)  : subst_scope.
-
-Notation "↑__ty" := up_tm_ty (only printing)  : subst_scope.
-
-Notation "↑__tm" := up_ty_tm (only printing)  : subst_scope.
-
-Notation "s ⟨ xi_ty ; xi_tm ⟩" := (ren_tm xi_ty xi_tm s)
-( at level 7, left associativity, only printing)  : subst_scope.
-
-Notation "'var'" := var_tm ( at level 1, only printing)  : subst_scope.
-
-Notation "x '__tm'" := (@ids _ _ VarInstance_tm x)
-( at level 5, format "x __tm", only printing)  : subst_scope.
-
-Notation "x '__tm'" := (var_tm x) ( at level 5, format "x __tm")  :
-subst_scope.
-
-Notation "s [ sigma_ty ]" := (subst_ty sigma_ty s)
-( at level 7, left associativity, only printing)  : subst_scope.
-
-Notation "↑__ty" := up_ty (only printing)  : subst_scope.
-
-Notation "↑__ty" := up_ty_ty (only printing)  : subst_scope.
-
-Notation "s ⟨ xi_ty ⟩" := (ren_ty xi_ty s)
-( at level 7, left associativity, only printing)  : subst_scope.
-
-Notation "'var'" := var_ty ( at level 1, only printing)  : subst_scope.
-
-Notation "x '__ty'" := (@ids _ _ VarInstance_ty x)
-( at level 5, format "x __ty", only printing)  : subst_scope.
-
-Notation "x '__ty'" := (var_ty x) ( at level 5, format "x __ty")  :
-subst_scope.
+#[global] Instance Ren_Ty : (Ren1 _ _ _) := @ren_Ty.
 
 #[global]
-Instance subst_tm_morphism :
+Instance VarInstance_Ty : (Var _ _) := @TyVar.
+
+Notation "s [ sigma_Ty ; sigma_Tm ]" := (subst_Tm sigma_Ty sigma_Tm s)
+( at level 7, left associativity, only printing)  : subst_scope.
+
+Notation "↑__Tm" := up_Tm (only printing)  : subst_scope.
+
+Notation "↑__Tm" := up_Tm_Tm (only printing)  : subst_scope.
+
+Notation "↑__Ty" := up_Tm_Ty (only printing)  : subst_scope.
+
+Notation "↑__Tm" := up_Ty_Tm (only printing)  : subst_scope.
+
+Notation "s ⟨ xi_Ty ; xi_Tm ⟩" := (ren_Tm xi_Ty xi_Tm s)
+( at level 7, left associativity, only printing)  : subst_scope.
+
+Notation "'var'" := TmVar ( at level 1, only printing)  : subst_scope.
+
+Notation "x '__Tm'" := (@ids _ _ VarInstance_Tm x)
+( at level 5, format "x __Tm", only printing)  : subst_scope.
+
+Notation "x '__Tm'" := (TmVar x) ( at level 5, format "x __Tm")  :
+subst_scope.
+
+Notation "s [ sigma_Ty ]" := (subst_Ty sigma_Ty s)
+( at level 7, left associativity, only printing)  : subst_scope.
+
+Notation "↑__Ty" := up_Ty (only printing)  : subst_scope.
+
+Notation "↑__Ty" := up_Ty_Ty (only printing)  : subst_scope.
+
+Notation "s ⟨ xi_Ty ⟩" := (ren_Ty xi_Ty s)
+( at level 7, left associativity, only printing)  : subst_scope.
+
+Notation "'var'" := TyVar ( at level 1, only printing)  : subst_scope.
+
+Notation "x '__Ty'" := (@ids _ _ VarInstance_Ty x)
+( at level 5, format "x __Ty", only printing)  : subst_scope.
+
+Notation "x '__Ty'" := (TyVar x) ( at level 5, format "x __Ty")  :
+subst_scope.
+
+#[global]
+Instance subst_Tm_morphism :
  (Proper
     (respectful (pointwise_relation _ eq)
        (respectful (pointwise_relation _ eq) (respectful eq eq)))
-    (@subst_tm)).
+    (@subst_Tm)).
 Proof.
-exact (fun f_ty g_ty Eq_ty f_tm g_tm Eq_tm s t Eq_st =>
-       eq_ind s (fun t' => subst_tm f_ty f_tm s = subst_tm g_ty g_tm t')
-         (ext_tm f_ty f_tm g_ty g_tm Eq_ty Eq_tm s) t Eq_st).
+exact (fun f_Ty g_Ty Eq_Ty f_Tm g_Tm Eq_Tm s t Eq_st =>
+       eq_ind s (fun t' => subst_Tm f_Ty f_Tm s = subst_Tm g_Ty g_Tm t')
+         (ext_Tm f_Ty f_Tm g_Ty g_Tm Eq_Ty Eq_Tm s) t Eq_st).
 Qed.
 
 #[global]
-Instance subst_tm_morphism2 :
+Instance subst_Tm_morphism2 :
  (Proper
     (respectful (pointwise_relation _ eq)
        (respectful (pointwise_relation _ eq) (pointwise_relation _ eq)))
-    (@subst_tm)).
+    (@subst_Tm)).
 Proof.
-exact (fun f_ty g_ty Eq_ty f_tm g_tm Eq_tm s =>
-       ext_tm f_ty f_tm g_ty g_tm Eq_ty Eq_tm s).
+exact (fun f_Ty g_Ty Eq_Ty f_Tm g_Tm Eq_Tm s =>
+       ext_Tm f_Ty f_Tm g_Ty g_Tm Eq_Ty Eq_Tm s).
 Qed.
 
 #[global]
-Instance ren_tm_morphism :
+Instance ren_Tm_morphism :
  (Proper
     (respectful (pointwise_relation _ eq)
        (respectful (pointwise_relation _ eq) (respectful eq eq)))
-    (@ren_tm)).
+    (@ren_Tm)).
 Proof.
-exact (fun f_ty g_ty Eq_ty f_tm g_tm Eq_tm s t Eq_st =>
-       eq_ind s (fun t' => ren_tm f_ty f_tm s = ren_tm g_ty g_tm t')
-         (extRen_tm f_ty f_tm g_ty g_tm Eq_ty Eq_tm s) t Eq_st).
+exact (fun f_Ty g_Ty Eq_Ty f_Tm g_Tm Eq_Tm s t Eq_st =>
+       eq_ind s (fun t' => ren_Tm f_Ty f_Tm s = ren_Tm g_Ty g_Tm t')
+         (extRen_Tm f_Ty f_Tm g_Ty g_Tm Eq_Ty Eq_Tm s) t Eq_st).
 Qed.
 
 #[global]
-Instance ren_tm_morphism2 :
+Instance ren_Tm_morphism2 :
  (Proper
     (respectful (pointwise_relation _ eq)
        (respectful (pointwise_relation _ eq) (pointwise_relation _ eq)))
-    (@ren_tm)).
+    (@ren_Tm)).
 Proof.
-exact (fun f_ty g_ty Eq_ty f_tm g_tm Eq_tm s =>
-       extRen_tm f_ty f_tm g_ty g_tm Eq_ty Eq_tm s).
+exact (fun f_Ty g_Ty Eq_Ty f_Tm g_Tm Eq_Tm s =>
+       extRen_Tm f_Ty f_Tm g_Ty g_Tm Eq_Ty Eq_Tm s).
 Qed.
 
 #[global]
-Instance subst_ty_morphism :
+Instance subst_Ty_morphism :
  (Proper (respectful (pointwise_relation _ eq) (respectful eq eq))
-    (@subst_ty)).
+    (@subst_Ty)).
 Proof.
-exact (fun f_ty g_ty Eq_ty s t Eq_st =>
-       eq_ind s (fun t' => subst_ty f_ty s = subst_ty g_ty t')
-         (ext_ty f_ty g_ty Eq_ty s) t Eq_st).
+exact (fun f_Ty g_Ty Eq_Ty s t Eq_st =>
+       eq_ind s (fun t' => subst_Ty f_Ty s = subst_Ty g_Ty t')
+         (ext_Ty f_Ty g_Ty Eq_Ty s) t Eq_st).
 Qed.
 
 #[global]
-Instance subst_ty_morphism2 :
+Instance subst_Ty_morphism2 :
  (Proper (respectful (pointwise_relation _ eq) (pointwise_relation _ eq))
-    (@subst_ty)).
+    (@subst_Ty)).
 Proof.
-exact (fun f_ty g_ty Eq_ty s => ext_ty f_ty g_ty Eq_ty s).
+exact (fun f_Ty g_Ty Eq_Ty s => ext_Ty f_Ty g_Ty Eq_Ty s).
 Qed.
 
 #[global]
-Instance ren_ty_morphism :
- (Proper (respectful (pointwise_relation _ eq) (respectful eq eq)) (@ren_ty)).
+Instance ren_Ty_morphism :
+ (Proper (respectful (pointwise_relation _ eq) (respectful eq eq)) (@ren_Ty)).
 Proof.
-exact (fun f_ty g_ty Eq_ty s t Eq_st =>
-       eq_ind s (fun t' => ren_ty f_ty s = ren_ty g_ty t')
-         (extRen_ty f_ty g_ty Eq_ty s) t Eq_st).
+exact (fun f_Ty g_Ty Eq_Ty s t Eq_st =>
+       eq_ind s (fun t' => ren_Ty f_Ty s = ren_Ty g_Ty t')
+         (extRen_Ty f_Ty g_Ty Eq_Ty s) t Eq_st).
 Qed.
 
 #[global]
-Instance ren_ty_morphism2 :
+Instance ren_Ty_morphism2 :
  (Proper (respectful (pointwise_relation _ eq) (pointwise_relation _ eq))
-    (@ren_ty)).
+    (@ren_Ty)).
 Proof.
-exact (fun f_ty g_ty Eq_ty s => extRen_ty f_ty g_ty Eq_ty s).
+exact (fun f_Ty g_Ty Eq_Ty s => extRen_Ty f_Ty g_Ty Eq_Ty s).
 Qed.
 
 Ltac auto_unfold := repeat
-                     unfold VarInstance_ty, Var, ids, Ren_ty, Ren1, ren1,
-                      Up_ty_ty, Up_ty, up_ty, Subst_ty, Subst1, subst1,
-                      VarInstance_tm, Var, ids, Ren_tm, Ren2, ren2, Up_ty_tm,
-                      Up_tm, up_tm, Up_tm_ty, Up_ty, up_ty, Up_tm_tm, Up_tm,
-                      up_tm, Subst_tm, Subst2, subst2.
+                     unfold VarInstance_Ty, Var, ids, Ren_Ty, Ren1, ren1,
+                      Up_Ty_Ty, Up_Ty, up_Ty, Subst_Ty, Subst1, subst1,
+                      VarInstance_Tm, Var, ids, Ren_Tm, Ren2, ren2, Up_Ty_Tm,
+                      Up_Tm, up_Tm, Up_Tm_Ty, Up_Ty, up_Ty, Up_Tm_Tm, Up_Tm,
+                      up_Tm, Subst_Tm, Subst2, subst2.
 
 Tactic Notation "auto_unfold" "in" "*" := repeat
-                                           unfold VarInstance_ty, Var, ids,
-                                            Ren_ty, Ren1, ren1, Up_ty_ty,
-                                            Up_ty, up_ty, Subst_ty, Subst1,
-                                            subst1, VarInstance_tm, Var, ids,
-                                            Ren_tm, Ren2, ren2, Up_ty_tm,
-                                            Up_tm, up_tm, Up_tm_ty, Up_ty,
-                                            up_ty, Up_tm_tm, Up_tm, up_tm,
-                                            Subst_tm, Subst2, subst2 
+                                           unfold VarInstance_Ty, Var, ids,
+                                            Ren_Ty, Ren1, ren1, Up_Ty_Ty,
+                                            Up_Ty, up_Ty, Subst_Ty, Subst1,
+                                            subst1, VarInstance_Tm, Var, ids,
+                                            Ren_Tm, Ren2, ren2, Up_Ty_Tm,
+                                            Up_Tm, up_Tm, Up_Tm_Ty, Up_Ty,
+                                            up_Ty, Up_Tm_Tm, Up_Tm, up_Tm,
+                                            Subst_Tm, Subst2, subst2 
                                             in *.
 
 Ltac asimpl' := repeat (first
-                 [ progress setoid_rewrite substSubst_tm_pointwise
-                 | progress setoid_rewrite substSubst_tm
-                 | progress setoid_rewrite substRen_tm_pointwise
-                 | progress setoid_rewrite substRen_tm
-                 | progress setoid_rewrite renSubst_tm_pointwise
-                 | progress setoid_rewrite renSubst_tm
-                 | progress setoid_rewrite renRen'_tm_pointwise
-                 | progress setoid_rewrite renRen_tm
-                 | progress setoid_rewrite substSubst_ty_pointwise
-                 | progress setoid_rewrite substSubst_ty
-                 | progress setoid_rewrite substRen_ty_pointwise
-                 | progress setoid_rewrite substRen_ty
-                 | progress setoid_rewrite renSubst_ty_pointwise
-                 | progress setoid_rewrite renSubst_ty
-                 | progress setoid_rewrite renRen'_ty_pointwise
-                 | progress setoid_rewrite renRen_ty
-                 | progress setoid_rewrite varLRen'_tm_pointwise
-                 | progress setoid_rewrite varLRen'_tm
-                 | progress setoid_rewrite varL'_tm_pointwise
-                 | progress setoid_rewrite varL'_tm
-                 | progress setoid_rewrite rinstId'_tm_pointwise
-                 | progress setoid_rewrite rinstId'_tm
-                 | progress setoid_rewrite instId'_tm_pointwise
-                 | progress setoid_rewrite instId'_tm
-                 | progress setoid_rewrite varLRen'_ty_pointwise
-                 | progress setoid_rewrite varLRen'_ty
-                 | progress setoid_rewrite varL'_ty_pointwise
-                 | progress setoid_rewrite varL'_ty
-                 | progress setoid_rewrite rinstId'_ty_pointwise
-                 | progress setoid_rewrite rinstId'_ty
-                 | progress setoid_rewrite instId'_ty_pointwise
-                 | progress setoid_rewrite instId'_ty
+                 [ progress setoid_rewrite substSubst_Tm_pointwise
+                 | progress setoid_rewrite substSubst_Tm
+                 | progress setoid_rewrite substRen_Tm_pointwise
+                 | progress setoid_rewrite substRen_Tm
+                 | progress setoid_rewrite renSubst_Tm_pointwise
+                 | progress setoid_rewrite renSubst_Tm
+                 | progress setoid_rewrite renRen'_Tm_pointwise
+                 | progress setoid_rewrite renRen_Tm
+                 | progress setoid_rewrite substSubst_Ty_pointwise
+                 | progress setoid_rewrite substSubst_Ty
+                 | progress setoid_rewrite substRen_Ty_pointwise
+                 | progress setoid_rewrite substRen_Ty
+                 | progress setoid_rewrite renSubst_Ty_pointwise
+                 | progress setoid_rewrite renSubst_Ty
+                 | progress setoid_rewrite renRen'_Ty_pointwise
+                 | progress setoid_rewrite renRen_Ty
+                 | progress setoid_rewrite varLRen'_Tm_pointwise
+                 | progress setoid_rewrite varLRen'_Tm
+                 | progress setoid_rewrite varL'_Tm_pointwise
+                 | progress setoid_rewrite varL'_Tm
+                 | progress setoid_rewrite rinstId'_Tm_pointwise
+                 | progress setoid_rewrite rinstId'_Tm
+                 | progress setoid_rewrite instId'_Tm_pointwise
+                 | progress setoid_rewrite instId'_Tm
+                 | progress setoid_rewrite varLRen'_Ty_pointwise
+                 | progress setoid_rewrite varLRen'_Ty
+                 | progress setoid_rewrite varL'_Ty_pointwise
+                 | progress setoid_rewrite varL'_Ty
+                 | progress setoid_rewrite rinstId'_Ty_pointwise
+                 | progress setoid_rewrite rinstId'_Ty
+                 | progress setoid_rewrite instId'_Ty_pointwise
+                 | progress setoid_rewrite instId'_Ty
                  | progress
-                    unfold up_tm_tm, up_tm_ty, up_ty_tm, upRen_tm_tm,
-                     upRen_tm_ty, upRen_ty_tm, up_ty_ty, upRen_ty_ty, up_ren
-                 | progress cbn[subst_tm ren_tm subst_ty ren_ty]
+                    unfold up_Tm_Tm, up_Tm_Ty, up_Ty_Tm, upRen_Tm_Tm,
+                     upRen_Tm_Ty, upRen_Ty_Tm, up_Ty_Ty, upRen_Ty_Ty, up_ren
+                 | progress cbn[subst_Tm ren_Tm subst_Ty ren_Ty]
                  | progress fsimpl ]).
 
 Ltac asimpl := check_no_evars;
                 repeat
-                 unfold VarInstance_ty, Var, ids, Ren_ty, Ren1, ren1,
-                  Up_ty_ty, Up_ty, up_ty, Subst_ty, Subst1, subst1,
-                  VarInstance_tm, Var, ids, Ren_tm, Ren2, ren2, Up_ty_tm,
-                  Up_tm, up_tm, Up_tm_ty, Up_ty, up_ty, Up_tm_tm, Up_tm,
-                  up_tm, Subst_tm, Subst2, subst2 in *;
+                 unfold VarInstance_Ty, Var, ids, Ren_Ty, Ren1, ren1,
+                  Up_Ty_Ty, Up_Ty, up_Ty, Subst_Ty, Subst1, subst1,
+                  VarInstance_Tm, Var, ids, Ren_Tm, Ren2, ren2, Up_Ty_Tm,
+                  Up_Tm, up_Tm, Up_Tm_Ty, Up_Ty, up_Ty, Up_Tm_Tm, Up_Tm,
+                  up_Tm, Subst_Tm, Subst2, subst2 in *;
                 asimpl'; minimize.
 
 Tactic Notation "asimpl" "in" hyp(J) := revert J; asimpl; intros J.
 
 Tactic Notation "auto_case" := auto_case ltac:(asimpl; cbn; eauto).
 
-Ltac substify := auto_unfold; try setoid_rewrite rinstInst'_tm_pointwise;
-                  try setoid_rewrite rinstInst'_tm;
-                  try setoid_rewrite rinstInst'_ty_pointwise;
-                  try setoid_rewrite rinstInst'_ty.
+Ltac substify := auto_unfold; try setoid_rewrite rinstInst'_Tm_pointwise;
+                  try setoid_rewrite rinstInst'_Tm;
+                  try setoid_rewrite rinstInst'_Ty_pointwise;
+                  try setoid_rewrite rinstInst'_Ty.
 
-Ltac renamify := auto_unfold; try setoid_rewrite_left rinstInst'_tm_pointwise;
-                  try setoid_rewrite_left rinstInst'_tm;
-                  try setoid_rewrite_left rinstInst'_ty_pointwise;
-                  try setoid_rewrite_left rinstInst'_ty.
+Ltac renamify := auto_unfold; try setoid_rewrite_left rinstInst'_Tm_pointwise;
+                  try setoid_rewrite_left rinstInst'_Tm;
+                  try setoid_rewrite_left rinstInst'_Ty_pointwise;
+                  try setoid_rewrite_left rinstInst'_Ty.
 
 End Core.
 
@@ -1616,13 +1616,13 @@ Module Extra.
 
 Import Core.
 
-#[global] Hint Opaque subst_tm: rewrite.
+#[global] Hint Opaque subst_Tm: rewrite.
 
-#[global] Hint Opaque ren_tm: rewrite.
+#[global] Hint Opaque ren_Tm: rewrite.
 
-#[global] Hint Opaque subst_ty: rewrite.
+#[global] Hint Opaque subst_Ty: rewrite.
 
-#[global] Hint Opaque ren_ty: rewrite.
+#[global] Hint Opaque ren_Ty: rewrite.
 
 End Extra.
 
