@@ -18,6 +18,7 @@ Notation "*" := KiStar (in custom coc_ki at level 0) : coc_scope.
 Notation "'Pi' T ',' K" := (KiPi T K) (in custom coc_ki at level 90, T custom coc_ty at level 99, K custom coc_ki at level 99) : coc_scope.
 Notation "'Pi' '::' K1 ',' K2" := (KiTPi K1 K2) (in custom coc_ki at level 90, K1 custom coc_ki at level 99, K2 custom coc_ki at level 99) : coc_scope.
 Notation "K1 '~>' K2" := (KiTPi K1 (ren_Ki Datatypes.S id K2)) (in custom coc_ki at level 50, right associativity) : coc_scope.
+Notation "'L' K" := (KiList K) (in custom coc_ki at level 40, K custom coc_ki at level 40) : coc_scope.
 
 (* Types *)
 Notation "<{{ T }}>" := T (T custom coc_ty at level 99) : coc_scope.
@@ -31,9 +32,10 @@ Notation "T t" := (TyTmApp T t) (in custom coc_ty at level 11, left associativit
 Notation "-/:: K ',' T" := (TyForall K T) (in custom coc_ty at level 90, K custom coc_ki at level 99, T custom coc_ty at level 99) : coc_scope.
 Notation "\:: K ',' T" := (TyTAbs K T) (in custom coc_ty at level 90, K custom coc_ki at level 99, T custom coc_ty at level 99) : coc_scope.
 Notation "T1 [ T2 ]" := (TyTApp T1 T2) (in custom coc_ty at level 11, left associativity, T2 custom coc_ty at level 0) : coc_scope.
+Notation "T1 ⟦ T2 ⟧" := (TyListApp T1 T2) (in custom coc_ty at level 11, left associativity, T2 custom coc_ty at level 99) : coc_scope.
 Notation "T1 -> T2" := (TyPi T1 (ren_Ty id Datatypes.S T2)) (in custom coc_ty at level 50, right associativity) : coc_scope.
-Notation "'Prod' Ts" := (TyProd Ts) (in custom coc_ty at level 10, Ts constr at level 0) : coc_scope.
-Notation "'Sum' Ts" := (TySum Ts) (in custom coc_ty at level 10, Ts constr at level 0) : coc_scope.
+Notation "'Prod' T" := (TyProd T) (in custom coc_ty at level 10, T custom coc_ty at level 0) : coc_scope.
+Notation "'Sum' T" := (TySum T) (in custom coc_ty at level 10, T custom coc_ty at level 0) : coc_scope.
 Notation "'Unit'" := TyUnit (in custom coc_ty at level 0) : coc_scope.
 
 (* Terms *)
@@ -64,6 +66,7 @@ Section Ki_Ty_Tm_ind2.
   Hypothesis H_KiStar : P_Ki KiStar.
   Hypothesis H_KiPi : forall T : Ty, P_Ty T -> forall K : Ki, P_Ki K -> P_Ki (KiPi T K).
   Hypothesis H_KiTPi : forall K1 : Ki, P_Ki K1 -> forall K2 : Ki, P_Ki K2 -> P_Ki (KiTPi K1 K2).
+  Hypothesis H_KiList : forall K : Ki, P_Ki K -> P_Ki (KiList K).
   Hypothesis H_TyVar : forall n : nat, P_Ty (TyVar n).
   Hypothesis H_TyPi : forall T1 : Ty, P_Ty T1 -> forall T2 : Ty, P_Ty T2 -> P_Ty (TyPi T1 T2).
   Hypothesis H_TyAbs : forall T1 : Ty, P_Ty T1 -> forall T2 : Ty, P_Ty T2 -> P_Ty (TyAbs T1 T2).
@@ -71,8 +74,10 @@ Section Ki_Ty_Tm_ind2.
   Hypothesis H_TyForall : forall K : Ki, P_Ki K -> forall T : Ty, P_Ty T -> P_Ty (TyForall K T).
   Hypothesis H_TyTAbs : forall K : Ki, P_Ki K -> forall T : Ty, P_Ty T -> P_Ty (TyTAbs K T).
   Hypothesis H_TyTApp : forall T1 : Ty, P_Ty T1 -> forall T2 : Ty, P_Ty T2 -> P_Ty (TyTApp T1 T2).
-  Hypothesis H_TyProd : forall l : list Ty, Forall P_Ty l -> P_Ty (TyProd l).
-  Hypothesis H_TySum : forall l : list Ty, Forall P_Ty l -> P_Ty (TySum l).
+  Hypothesis H_TyList : forall l : list Ty, Forall P_Ty l -> P_Ty (TyList l).
+  Hypothesis H_TyListApp : forall T1 : Ty, P_Ty T1 -> forall T2 : Ty, P_Ty T2 -> P_Ty (TyListApp T1 T2).
+  Hypothesis H_TyProd : forall T : Ty, P_Ty T -> P_Ty (TyProd T).
+  Hypothesis H_TySum : forall T : Ty, P_Ty T -> P_Ty (TySum T).
   Hypothesis H_TyUnit : P_Ty TyUnit.
   Hypothesis H_TmVar : forall n : nat, P_Tm (TmVar n).
   Hypothesis H_TmAbs : forall T : Ty, P_Ty T -> forall t1 : Tm, P_Tm t1 -> P_Tm (TmAbs T t1).
@@ -90,6 +95,7 @@ Section Ki_Ty_Tm_ind2.
     | KiStar => H_KiStar
     | KiPi T K1 => H_KiPi T (Ty_ind2 T) K1 (Ki_ind2 K1)
     | KiTPi K1 K2 => H_KiTPi K1 (Ki_ind2 K1) K2 (Ki_ind2 K2)
+    | KiList K1 => H_KiList K1 (Ki_ind2 K1)
     end
   with Ty_ind2 (T : Ty) {struct T} : P_Ty T :=
     let fix allP Ts : Forall P_Ty Ts :=
@@ -106,8 +112,10 @@ Section Ki_Ty_Tm_ind2.
     | TyForall K T1 => H_TyForall K (Ki_ind2 K) T1 (Ty_ind2 T1)
     | TyTAbs K T1 => H_TyTAbs K (Ki_ind2 K) T1 (Ty_ind2 T1)
     | TyTApp T1 T2 => H_TyTApp T1 (Ty_ind2 T1) T2 (Ty_ind2 T2)
-    | TyProd Ts => H_TyProd Ts (allP Ts)
-    | TySum Ts => H_TySum Ts (allP Ts)
+    | TyList Ts => H_TyList Ts (allP Ts)
+    | TyListApp T1 T2 => H_TyListApp T1 (Ty_ind2 T1) T2 (Ty_ind2 T2)
+    | TyProd T1 => H_TyProd T1 (Ty_ind2 T1)
+    | TySum T1 => H_TySum T1 (Ty_ind2 T1)
     | TyUnit => H_TyUnit
     end
   with Tm_ind2 (t : Tm) {struct t} : P_Tm t :=
@@ -174,27 +182,33 @@ Inductive eval : Tm -> Tm -> Prop :=
   | ST_TApp : forall t1 t1' T,
          t1 --> t1' ->
          <{ t1 [T] }> --> <{ t1' [T] }>
-  | ST_Tuple : forall vs t t' ts,
+  | ST_Tuple : forall vs ti ti' ts,
       Forall value vs ->
-      t --> t' ->
-      <{ tuple (vs ++ t :: ts) }> --> <{ tuple (vs ++ t' :: ts) }>
-  | ST_ProjTuple : forall i ts v,
-      Forall value ts ->
-      nth_error ts i = Some v ->
-      <{ proj i (tuple ts) }> --> v
+      ti --> ti' ->
+      <{ tuple (vs ++ ti :: ts) }> --> <{ tuple (vs ++ ti' :: ts) }>
+  | ST_ProjTuple : forall i vs t',
+      Forall value vs ->
+      nth_error vs i = Some t' ->
+      <{ proj i (tuple vs) }> --> t'
   | ST_Proj : forall i t1 t1',
       t1 --> t1' ->
       <{ proj i t1 }> --> <{ proj i t1' }>
   | ST_Inj : forall i t1 t1',
       t1 --> t1' ->
       <{ inj i t1 }> --> <{ inj i t1' }>
-  | ST_CaseInj : forall i v ts t,
+  | ST_CaseInj : forall i v vs t,
       value v ->
-      nth_error ts i = Some t ->
-      <{ case (inj i v) of ts }> --> <{ t v }>
-  | ST_Case : forall t t' ts,
+      Forall value vs ->
+      nth_error vs i = Some t ->
+      <{ case (inj i v) of vs }> --> <{ t v }>
+  | ST_Case1 : forall t t' ts,
       t --> t' ->
       <{ case t of ts }> --> <{ case t' of ts }>
+  | ST_Case2 : forall v vs ti ti' ts,
+      value v ->
+      Forall value vs ->
+      ti --> ti' ->
+      <{ case v of (vs ++ ti :: ts) }> --> <{ case v of (vs ++ ti' :: ts) }>
 
 where "t '-->' t'" := (eval t t').
 
@@ -304,12 +318,24 @@ with ty_par : Ty -> Ty -> Prop :=
       T2 ==>ty T2' ->
       S = ty_ty_betared T1' T2' ->
       <{{ (\::K, T1) [T2] }}> ==>ty S
-  | TST_Prod : forall Ts Ts',
+  | TST_List : forall Ts Ts',
       Forall2 ty_par Ts Ts' ->
-      <{{ Prod Ts }}> ==>ty <{{ Prod Ts' }}>
-  | TST_Sum : forall Ts Ts',
+      <{{ {TyList Ts} }}> ==>ty <{{ {TyList Ts'} }}>
+  | TST_ListApp : forall T1 T1' T2 T2',
+      T1 ==>ty T1' ->
+      T2 ==>ty T2' ->
+      <{{ T1 ⟦T2⟧ }}> ==>ty <{{ T1' ⟦T2'⟧ }}>
+  | TST_ListAppList : forall T1 T1' Ts Ts' S,
+      T1 ==>ty T1' ->
       Forall2 ty_par Ts Ts' ->
-      <{{ Sum Ts }}> ==>ty <{{ Sum Ts' }}>
+      S = TyList (map (TyTApp T1') Ts') ->
+      <{{ T1 ⟦{TyList Ts}⟧ }}> ==>ty S
+  | TST_Prod : forall T1 T1',
+      T1 ==>ty T1' ->
+      <{{ Prod T1 }}> ==>ty <{{ Prod T1' }}>
+  | TST_Sum : forall T1 T1',
+      T1 ==>ty T1' ->
+      <{{ Sum T1 }}> ==>ty <{{ Sum T1' }}>
 
 with ki_par : Ki -> Ki -> Prop :=
   | KST_Star :
@@ -322,6 +348,9 @@ with ki_par : Ki -> Ki -> Prop :=
       K1 ==>ki K1' ->
       K2 ==>ki K2' ->
       <{| Pi :: K1, K2 |}> ==>ki <{| Pi :: K1', K2' |}>
+  | KST_List : forall K1 K1',
+      K1 ==>ki K1' ->
+      <{| L K1 |}> ==>ki <{| L K1' |}>
 
 where "t ==>tm t'" := (tm_par t t') : coc_scope
 and " T ==>ty T' " := (ty_par T T') : coc_scope
@@ -434,12 +463,25 @@ Section tm_ty_ki_par_ind2.
     P_Ty T2 T2' ->
     forall Heq : S = ty_ty_betared T1' T2',
     P_Ty (TyTApp (TyTAbs K T1) T2) S.
-  Hypothesis H_TST_Prod : forall Ts Ts' : list Ty,
+  Hypothesis H_TST_List : forall Ts Ts' : list Ty,
     Forall2 (fun T T' => (T ==>ty T') /\ P_Ty T T') Ts Ts' ->
-    P_Ty (TyProd Ts) (TyProd Ts').
-  Hypothesis H_TST_Sum : forall Ts Ts' : list Ty,
+    P_Ty (TyList Ts) (TyList Ts').
+  Hypothesis H_TST_ListApp : forall (T1 T1' T2 T2' : Ty) (H1 : T1 ==>ty T1'),
+    P_Ty T1 T1' ->
+    forall H2 : T2 ==>ty T2',
+    P_Ty T2 T2' ->
+    P_Ty (TyListApp T1 T2) (TyListApp T1' T2').
+  Hypothesis H_TST_ListAppList : forall (T1 T1' : Ty) (Ts Ts' : list Ty) (S : Ty) (H1 : T1 ==>ty T1'),
+    P_Ty T1 T1' ->
     Forall2 (fun T T' => (T ==>ty T') /\ P_Ty T T') Ts Ts' ->
-    P_Ty (TySum Ts) (TySum Ts').
+    forall Heq : S = TyList (map (TyTApp T1') Ts'),
+    P_Ty (TyListApp T1 (TyList Ts)) S.
+  Hypothesis H_TST_Prod : forall (T1 T1' : Ty) (H1 : T1 ==>ty T1'),
+    P_Ty T1 T1' ->
+    P_Ty (TyProd T1) (TyProd T1').
+  Hypothesis H_TST_Sum : forall (T1 T1' : Ty) (H1 : T1 ==>ty T1'),
+    P_Ty T1 T1' ->
+    P_Ty (TySum T1) (TySum T1').
   Hypothesis H_KST_Star : P_Ki KiStar KiStar.
   Hypothesis H_KST_Pi : forall (T1 : Ty) (K2 : Ki) (T1' : Ty) (K2' : Ki) (H1 : T1 ==>ty T1'),
     P_Ty T1 T1' ->
@@ -451,6 +493,9 @@ Section tm_ty_ki_par_ind2.
     forall H2 : K2 ==>ki K2',
     P_Ki K2 K2' ->
     P_Ki (KiTPi K1 K2) (KiTPi K1' K2').
+  Hypothesis H_KST_List : forall (K1 K1' : Ki) (H1 : K1 ==>ki K1'),
+    P_Ki K1 K1' ->
+    P_Ki (KiList K1) (KiList K1').
 
   Fixpoint tm_par_mut2 t t' (H : t ==>tm t') {struct H} : P_Tm t t' :=
     let fix allP ts ts' (HF : Forall2 tm_par ts ts') :
@@ -513,8 +558,13 @@ Section tm_ty_ki_par_ind2.
         H_TST_TApp T1 T1' T2 T2' H1 (ty_par_mut2 _ _ H1) H2 (ty_par_mut2 _ _ H2)
     | TST_TRed K T1 T1' T2 T2' S3 H1 H2 Heq =>
         H_TST_TRed K T1 T1' T2 T2' S3 H1 (ty_par_mut2 _ _ H1) H2 (ty_par_mut2 _ _ H2) Heq
-    | TST_Prod Ts Ts' HF => H_TST_Prod Ts Ts' (allP Ts Ts' HF)
-    | TST_Sum Ts Ts' HF => H_TST_Sum Ts Ts' (allP Ts Ts' HF)
+    | TST_List Ts Ts' HF => H_TST_List Ts Ts' (allP Ts Ts' HF)
+    | TST_ListApp T1 T1' T2 T2' H1 H2 =>
+        H_TST_ListApp T1 T1' T2 T2' H1 (ty_par_mut2 _ _ H1) H2 (ty_par_mut2 _ _ H2)
+    | TST_ListAppList T1 T1' Ts Ts' S3 H1 HF Heq =>
+        H_TST_ListAppList T1 T1' Ts Ts' S3 H1 (ty_par_mut2 _ _ H1) (allP Ts Ts' HF) Heq
+    | TST_Prod T1 T1' H1 => H_TST_Prod T1 T1' H1 (ty_par_mut2 _ _ H1)
+    | TST_Sum T1 T1' H1 => H_TST_Sum T1 T1' H1 (ty_par_mut2 _ _ H1)
     end
   with ki_par_mut2 K K' (H : K ==>ki K') {struct H} : P_Ki K K' :=
     match H in ki_par K K' return P_Ki K K' with
@@ -523,6 +573,8 @@ Section tm_ty_ki_par_ind2.
         H_KST_Pi T1 K2 T1' K2' H1 (ty_par_mut2 _ _ H1) H2 (ki_par_mut2 _ _ H2)
     | KST_TPi K1 K1' K2 K2' H1 H2 =>
         H_KST_TPi K1 K1' K2 K2' H1 (ki_par_mut2 _ _ H1) H2 (ki_par_mut2 _ _ H2)
+    | KST_List K1 K1' H1 =>
+        H_KST_List K1 K1' H1 (ki_par_mut2 _ _ H1)
     end.
 
   Definition tm_ty_ki_par_mutind2 :
@@ -650,6 +702,9 @@ Inductive wf_kind : context -> Ki -> Prop :=
       GammaS = Gamma ,:: K ->
       <[| GammaS |-- K' |]> ->
       <[| Gamma |-- Pi :: K, K' |]>
+  | WfK_List : forall Gamma K,
+      <[| Gamma |-- K |]> ->
+      <[| Gamma |-- L K |]>
 
 with kinding : context -> Ty -> Ki -> Prop :=
   | K_Var : forall Gamma X K,
@@ -690,12 +745,19 @@ with kinding : context -> Ty -> Ki -> Prop :=
       K ===ki J ->
       <[| Gamma |-- J |]> ->
       <[[ Gamma |-- T \in J ]]>
-  | K_Prod : forall Gamma Ts,
-      Forall (fun T => <[[ Gamma |-- T \in * ]]>) Ts ->
-      <[[ Gamma |-- Prod Ts \in * ]]>
-  | K_Sum : forall Gamma Ts,
-      Forall (fun T => <[[ Gamma |-- T \in * ]]>) Ts ->
-      <[[ Gamma |-- Sum Ts \in * ]]>
+  | K_List : forall Gamma Ts K,
+      Forall (fun T => <[[ Gamma |-- T \in K ]]>) Ts ->
+      <[[ Gamma |-- {TyList Ts} \in L K ]]>
+  | K_ListApp : forall Gamma T1 T2 K1 K2,
+      <[[ Gamma |-- T1 \in K2 ~> K1 ]]> ->
+      <[[ Gamma |-- T2 \in L K2 ]]> ->
+      <[[ Gamma |-- T1 ⟦T2⟧ \in L K1 ]]>
+  | K_Prod : forall Gamma T1,
+      <[[ Gamma |-- T1 \in L * ]]> ->
+      <[[ Gamma |-- Prod T1 \in * ]]>
+  | K_Sum : forall Gamma T1,
+      <[[ Gamma |-- T1 \in L * ]]> ->
+      <[[ Gamma |-- Sum T1 \in * ]]>
   | K_Unit : forall Gamma,
       <[[ Gamma |-- Unit \in * ]]>
 
@@ -730,19 +792,19 @@ with typing : context -> Tm -> Ty -> Prop :=
       <[ Gamma |-- t \in S ]>
   | T_Tuple : forall Gamma ts Ts,
       Forall2 (typing Gamma) ts Ts ->
-      <[ Gamma |-- tuple ts \in Prod Ts ]>
+      <[ Gamma |-- tuple ts \in Prod {TyList Ts} ]>
   | T_Proj : forall Gamma i t1 Ts Ti,
-      <[ Gamma |-- t1 \in Prod Ts ]> ->
+      <[ Gamma |-- t1 \in Prod {TyList Ts} ]> ->
       nth_error Ts i = Some Ti ->
       <[ Gamma |-- proj i t1 \in Ti ]>
   | T_Inj : forall Gamma i t1 Ts Ti,
       <[ Gamma |-- t1 \in Ti ]> ->
       nth_error Ts i = Some Ti ->
-      <[[ Gamma |-- Sum Ts \in * ]]> ->
-      <[ Gamma |-- inj i t1 \in Sum Ts ]>
+      <[[ Gamma |-- Sum {TyList Ts} \in * ]]> ->
+      <[ Gamma |-- inj i t1 \in Sum {TyList Ts} ]>
   | T_Case : forall Gamma GammaS t1 ts Ts S S',
-      <[ Gamma |-- t1 \in Sum Ts ]> ->
-      GammaS = Gamma ,: Sum Ts ->
+      <[ Gamma |-- t1 \in Sum {TyList Ts} ]> ->
+      GammaS = Gamma ,: Sum {TyList Ts} ->
       <[[ GammaS |-- S \in * ]]> ->
       length ts = length Ts ->
       (forall i ti Ti, nth_error ts i = Some ti -> nth_error Ts i = Some Ti ->
@@ -775,6 +837,10 @@ Section wf_kind_kinding_typing_ind2.
     forall (Heq : GammaS = Gamma ,:: K) (H2 : <[| GammaS |-- K' |]>),
     P_wfki GammaS K' ->
     P_wfki Gamma (KiTPi K K').
+  Hypothesis H_WfK_List : forall (Gamma : context) (K : Ki)
+    (H1 : <[| Gamma |-- K |]>),
+    P_wfki Gamma K ->
+    P_wfki Gamma (KiList K).
   Hypothesis H_K_Var : forall (Gamma : context) (X : nat) (K : Ki)
     (HX : ty_lookup Gamma X = Some K),
     P_kinding Gamma (TyVar X) K.
@@ -822,12 +888,23 @@ Section wf_kind_kinding_typing_ind2.
     forall (Heq : K ===ki J) (H2 : <[| Gamma |-- J |]>),
     P_wfki Gamma J ->
     P_kinding Gamma T J.
-  Hypothesis H_K_Prod : forall (Gamma : context) (Ts : list Ty),
-    Forall (fun T => <[[ Gamma |-- T \in * ]]> /\ P_kinding Gamma T KiStar) Ts ->
-    P_kinding Gamma (TyProd Ts) KiStar.
-  Hypothesis H_K_Sum : forall (Gamma : context) (Ts : list Ty),
-    Forall (fun T => <[[ Gamma |-- T \in * ]]> /\ P_kinding Gamma T KiStar) Ts ->
-    P_kinding Gamma (TySum Ts) KiStar.
+  Hypothesis H_K_List : forall (Gamma : context) (Ts : list Ty) (K : Ki),
+    Forall (fun T => <[[ Gamma |-- T \in K ]]> /\ P_kinding Gamma T K) Ts ->
+    P_kinding Gamma (TyList Ts) (KiList K).
+  Hypothesis H_K_ListApp : forall (Gamma : context) (T1 T2 : Ty) (K1 K2 : Ki)
+    (H1 : <[[ Gamma |-- T1 \in K2 ~> K1 ]]>),
+    P_kinding Gamma T1 <{| K2 ~> K1 |}> ->
+    forall H2 : <[[ Gamma |-- T2 \in L K2 ]]>,
+    P_kinding Gamma T2 (KiList K2) ->
+    P_kinding Gamma (TyListApp T1 T2) (KiList K1).
+  Hypothesis H_K_Prod : forall (Gamma : context) (T1 : Ty)
+    (H1 : <[[ Gamma |-- T1 \in L * ]]>),
+    P_kinding Gamma T1 (KiList KiStar) ->
+    P_kinding Gamma (TyProd T1) KiStar.
+  Hypothesis H_K_Sum : forall (Gamma : context) (T1 : Ty)
+    (H1 : <[[ Gamma |-- T1 \in L * ]]>),
+    P_kinding Gamma T1 (KiList KiStar) ->
+    P_kinding Gamma (TySum T1) KiStar.
   Hypothesis H_K_Unit : forall Gamma : context, P_kinding Gamma TyUnit KiStar.
   Hypothesis H_T_Var : forall (Gamma : context) (x : nat) (T : Ty)
     (Hx : tm_lookup Gamma x = Some T),
@@ -866,22 +943,22 @@ Section wf_kind_kinding_typing_ind2.
     P_typing Gamma t S.
   Hypothesis H_T_Tuple : forall (Gamma : context) (ts : list Tm) (Ts : list Ty),
     Forall2 (fun t T => <[ Gamma |-- t \in T ]> /\ P_typing Gamma t T) ts Ts ->
-    P_typing Gamma (TmTuple ts) (TyProd Ts).
+    P_typing Gamma (TmTuple ts) (TyProd (TyList Ts)).
   Hypothesis H_T_Proj : forall (Gamma : context) (i : nat) (t1 : Tm) (Ts : list Ty) (Ti : Ty)
-    (H1 : <[ Gamma |-- t1 \in Prod Ts ]>),
-    P_typing Gamma t1 (TyProd Ts) ->
+    (H1 : <[ Gamma |-- t1 \in Prod {TyList Ts} ]>),
+    P_typing Gamma t1 (TyProd (TyList Ts)) ->
     forall Hi : nth_error Ts i = Some Ti,
     P_typing Gamma (TmProj i t1) Ti.
   Hypothesis H_T_Inj : forall (Gamma : context) (i : nat) (t1 : Tm) (Ts : list Ty) (Ti : Ty)
     (H1 : <[ Gamma |-- t1 \in Ti ]>),
     P_typing Gamma t1 Ti ->
-    forall (Hi : nth_error Ts i = Some Ti) (H2 : <[[ Gamma |-- Sum Ts \in * ]]>),
-    P_kinding Gamma (TySum Ts) KiStar ->
-    P_typing Gamma (TmInj i t1) (TySum Ts).
+    forall (Hi : nth_error Ts i = Some Ti) (H2 : <[[ Gamma |-- Sum {TyList Ts} \in * ]]>),
+    P_kinding Gamma (TySum (TyList Ts)) KiStar ->
+    P_typing Gamma (TmInj i t1) (TySum (TyList Ts)).
   Hypothesis H_T_Case : forall (Gamma GammaS : context) (t1 : Tm) (ts : list Tm) (Ts : list Ty) (S S' : Ty)
-    (H1 : <[ Gamma |-- t1 \in Sum Ts ]>),
-    P_typing Gamma t1 (TySum Ts) ->
-    forall (HeqG : GammaS = Gamma ,: Sum Ts) (H2 : <[[ GammaS |-- S \in * ]]>),
+    (H1 : <[ Gamma |-- t1 \in Sum {TyList Ts} ]>),
+    P_typing Gamma t1 (TySum (TyList Ts)) ->
+    forall (HeqG : GammaS = Gamma ,: Sum {TyList Ts}) (H2 : <[[ GammaS |-- S \in * ]]>),
     P_kinding GammaS S KiStar ->
     forall (Hlen : length ts = length Ts)
       (HF : forall i ti Ti, nth_error ts i = Some ti -> nth_error Ts i = Some Ti ->
@@ -899,16 +976,10 @@ Section wf_kind_kinding_typing_ind2.
         H_WfK_Pi Gamma GammaS T K H1 (kinding_mut2 _ _ _ H1) Heq H2 (wf_kind_mut2 _ _ H2)
     | WfK_TPi Gamma GammaS K K' H1 Heq H2 =>
         H_WfK_TPi Gamma GammaS K K' H1 (wf_kind_mut2 _ _ H1) Heq H2 (wf_kind_mut2 _ _ H2)
+    | WfK_List Gamma K H1 =>
+        H_WfK_List Gamma K H1 (wf_kind_mut2 _ _ H1)
     end
   with kinding_mut2 Gamma T K (H : <[[ Gamma |-- T \in K ]]>) {struct H} : P_kinding Gamma T K :=
-    let fix allP Gamma Ts (HF : Forall (fun T => <[[ Gamma |-- T \in * ]]>) Ts) :
-        Forall (fun T => <[[ Gamma |-- T \in * ]]> /\ P_kinding Gamma T KiStar) Ts :=
-        match HF with
-        | Forall_nil _ => Forall_nil _
-        | @Forall_cons _ _ T Ts' HT HF' =>
-            Forall_cons _ (conj HT (kinding_mut2 _ _ _ HT)) (allP Gamma Ts' HF')
-        end
-    in
     match H in kinding Gamma T K return P_kinding Gamma T K with
     | K_Var Gamma X K HX => H_K_Var Gamma X K HX
     | K_Pi Gamma GammaS T S1 H1 Heq H2 =>
@@ -925,8 +996,19 @@ Section wf_kind_kinding_typing_ind2.
         H_K_TApp Gamma S1 T K K' K'' H1 (kinding_mut2 _ _ _ H1) H2 (kinding_mut2 _ _ _ H2) Heq
     | K_Conv Gamma T K J H1 Heq H2 =>
         H_K_Conv Gamma T K J H1 (kinding_mut2 _ _ _ H1) Heq H2 (wf_kind_mut2 _ _ H2)
-    | K_Prod Gamma Ts HF => H_K_Prod Gamma Ts (allP Gamma Ts HF)
-    | K_Sum Gamma Ts HF => H_K_Sum Gamma Ts (allP Gamma Ts HF)
+    | K_List Gamma Ts K HF =>
+        let fix allP Ts (HF : Forall (fun T => <[[ Gamma |-- T \in K ]]>) Ts) :
+            Forall (fun T => <[[ Gamma |-- T \in K ]]> /\ P_kinding Gamma T K) Ts :=
+            match HF with
+            | Forall_nil _ => Forall_nil _
+            | @Forall_cons _ _ T Ts' HT HF' =>
+                Forall_cons _ (conj HT (kinding_mut2 _ _ _ HT)) (allP Ts' HF')
+            end
+        in H_K_List Gamma Ts K (allP Ts HF)
+    | K_ListApp Gamma T1 T2 K1 K2 H1 H2 =>
+        H_K_ListApp Gamma T1 T2 K1 K2 H1 (kinding_mut2 _ _ _ H1) H2 (kinding_mut2 _ _ _ H2)
+    | K_Prod Gamma T1 H1 => H_K_Prod Gamma T1 H1 (kinding_mut2 _ _ _ H1)
+    | K_Sum Gamma T1 H1 => H_K_Sum Gamma T1 H1 (kinding_mut2 _ _ _ H1)
     | K_Unit Gamma => H_K_Unit Gamma
     end
   with typing_mut2 Gamma t T (H : <[ Gamma |-- t \in T ]>) {struct H} : P_typing Gamma t T :=
@@ -1002,19 +1084,19 @@ Section typing_ind2.
     P Gamma t S.
   Hypothesis H_Tuple : forall Gamma ts Ts,
     Forall2 (fun t T => <[ Gamma |-- t \in T ]> /\ P Gamma t T) ts Ts ->
-    P Gamma (TmTuple ts) (TyProd Ts).
+    P Gamma (TmTuple ts) (TyProd (TyList Ts)).
   Hypothesis H_Proj : forall Gamma i t1 Ts Ti,
-    <[ Gamma |-- t1 \in Prod Ts ]> -> P Gamma t1 (TyProd Ts) ->
+    <[ Gamma |-- t1 \in Prod {TyList Ts} ]> -> P Gamma t1 (TyProd (TyList Ts)) ->
     nth_error Ts i = Some Ti ->
     P Gamma (TmProj i t1) Ti.
   Hypothesis H_Inj : forall Gamma i t1 Ts Ti,
     <[ Gamma |-- t1 \in Ti ]> -> P Gamma t1 Ti ->
     nth_error Ts i = Some Ti ->
-    <[[ Gamma |-- Sum Ts \in * ]]> ->
-    P Gamma (TmInj i t1) (TySum Ts).
+    <[[ Gamma |-- Sum {TyList Ts} \in * ]]> ->
+    P Gamma (TmInj i t1) (TySum (TyList Ts)).
   Hypothesis H_Case : forall Gamma GammaS t1 ts Ts S S',
-    <[ Gamma |-- t1 \in Sum Ts ]> -> P Gamma t1 (TySum Ts) ->
-    GammaS = Gamma ,: Sum Ts ->
+    <[ Gamma |-- t1 \in Sum {TyList Ts} ]> -> P Gamma t1 (TySum (TyList Ts)) ->
+    GammaS = Gamma ,: Sum {TyList Ts} ->
     <[[ GammaS |-- S \in * ]]> ->
     length ts = length Ts ->
     (forall i ti Ti, nth_error ts i = Some ti -> nth_error Ts i = Some Ti ->

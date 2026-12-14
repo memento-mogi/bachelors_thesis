@@ -100,6 +100,21 @@ Proof.
     + eapply Forall2_impl; eassumption.
 Qed.
 
+Lemma nth_error_replace : forall (A : Type) (vs : list A) t t' ts i x,
+  nth_error (vs ++ t' :: ts) i = Some x ->
+  nth_error (vs ++ t :: ts) i = Some x \/
+  (nth_error (vs ++ t :: ts) i = Some t /\ x = t').
+Proof.
+  intros A vs t t' ts i x H.
+  generalize dependent i. induction vs as [|v vs IH]; intros i H.
+  - destruct i as [|i]; simpl in *.
+    + right. inversion H. split; reflexivity.
+    + left. assumption.
+  - destruct i as [|i]; simpl in *.
+    + left. assumption.
+    + apply IH. assumption.
+Qed.
+
 Lemma Forall2_Forall_l : forall (A B : Type) (R : A -> B -> Prop) (P : A -> Prop) xs ys,
   Forall2 R xs ys ->
   (forall x y, R x y -> P x) ->

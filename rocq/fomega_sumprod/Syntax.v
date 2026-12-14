@@ -7,7 +7,8 @@ Module Core.
 
 Inductive Ki : Type :=
   | KiStar : Ki
-  | KiArr : Ki -> Ki -> Ki.
+  | KiArr : Ki -> Ki -> Ki
+  | KiList : Ki -> Ki.
 
 Lemma congr_KiStar : KiStar = KiStar.
 Proof.
@@ -21,14 +22,21 @@ exact (eq_trans (eq_trans eq_refl (ap (fun x => KiArr x s1) H0))
          (ap (fun x => KiArr t0 x) H1)).
 Qed.
 
+Lemma congr_KiList {s0 : Ki} {t0 : Ki} (H0 : s0 = t0) : KiList s0 = KiList t0.
+Proof.
+exact (eq_trans eq_refl (ap (fun x => KiList x) H0)).
+Qed.
+
 Inductive Ty : Type :=
   | TyVar : nat -> Ty
   | TyAbs : Ki -> Ty -> Ty
   | TyApp : Ty -> Ty -> Ty
   | TyFun : Ty -> Ty -> Ty
   | TyForall : Ki -> Ty -> Ty
-  | TyProd : list (Ty) -> Ty
-  | TySum : list (Ty) -> Ty
+  | TyList : list (Ty) -> Ty
+  | TyListApp : Ty -> Ty -> Ty
+  | TyProd : Ty -> Ty
+  | TySum : Ty -> Ty
   | TyUnit : Ty.
 
 Lemma congr_TyAbs {s0 : Ki} {s1 : Ty} {t0 : Ki} {t1 : Ty} (H0 : s0 = t0)
@@ -59,14 +67,25 @@ exact (eq_trans (eq_trans eq_refl (ap (fun x => TyForall x s1) H0))
          (ap (fun x => TyForall t0 x) H1)).
 Qed.
 
-Lemma congr_TyProd {s0 : list (Ty)} {t0 : list (Ty)} (H0 : s0 = t0) :
-  TyProd s0 = TyProd t0.
+Lemma congr_TyList {s0 : list (Ty)} {t0 : list (Ty)} (H0 : s0 = t0) :
+  TyList s0 = TyList t0.
+Proof.
+exact (eq_trans eq_refl (ap (fun x => TyList x) H0)).
+Qed.
+
+Lemma congr_TyListApp {s0 : Ty} {s1 : Ty} {t0 : Ty} {t1 : Ty} (H0 : s0 = t0)
+  (H1 : s1 = t1) : TyListApp s0 s1 = TyListApp t0 t1.
+Proof.
+exact (eq_trans (eq_trans eq_refl (ap (fun x => TyListApp x s1) H0))
+         (ap (fun x => TyListApp t0 x) H1)).
+Qed.
+
+Lemma congr_TyProd {s0 : Ty} {t0 : Ty} (H0 : s0 = t0) : TyProd s0 = TyProd t0.
 Proof.
 exact (eq_trans eq_refl (ap (fun x => TyProd x) H0)).
 Qed.
 
-Lemma congr_TySum {s0 : list (Ty)} {t0 : list (Ty)} (H0 : s0 = t0) :
-  TySum s0 = TySum t0.
+Lemma congr_TySum {s0 : Ty} {t0 : Ty} (H0 : s0 = t0) : TySum s0 = TySum t0.
 Proof.
 exact (eq_trans eq_refl (ap (fun x => TySum x) H0)).
 Qed.
@@ -88,8 +107,10 @@ Fixpoint ren_Ty (xi_Ty : nat -> nat) (s : Ty) {struct s} : Ty :=
   | TyApp s0 s1 => TyApp (ren_Ty xi_Ty s0) (ren_Ty xi_Ty s1)
   | TyFun s0 s1 => TyFun (ren_Ty xi_Ty s0) (ren_Ty xi_Ty s1)
   | TyForall s0 s1 => TyForall s0 (ren_Ty (upRen_Ty_Ty xi_Ty) s1)
-  | TyProd s0 => TyProd (list_map (ren_Ty xi_Ty) s0)
-  | TySum s0 => TySum (list_map (ren_Ty xi_Ty) s0)
+  | TyList s0 => TyList (list_map (ren_Ty xi_Ty) s0)
+  | TyListApp s0 s1 => TyListApp (ren_Ty xi_Ty s0) (ren_Ty xi_Ty s1)
+  | TyProd s0 => TyProd (ren_Ty xi_Ty s0)
+  | TySum s0 => TySum (ren_Ty xi_Ty s0)
   | TyUnit => TyUnit
   end.
 
@@ -105,8 +126,11 @@ Fixpoint subst_Ty (sigma_Ty : nat -> Ty) (s : Ty) {struct s} : Ty :=
   | TyApp s0 s1 => TyApp (subst_Ty sigma_Ty s0) (subst_Ty sigma_Ty s1)
   | TyFun s0 s1 => TyFun (subst_Ty sigma_Ty s0) (subst_Ty sigma_Ty s1)
   | TyForall s0 s1 => TyForall s0 (subst_Ty (up_Ty_Ty sigma_Ty) s1)
-  | TyProd s0 => TyProd (list_map (subst_Ty sigma_Ty) s0)
-  | TySum s0 => TySum (list_map (subst_Ty sigma_Ty) s0)
+  | TyList s0 => TyList (list_map (subst_Ty sigma_Ty) s0)
+  | TyListApp s0 s1 =>
+      TyListApp (subst_Ty sigma_Ty s0) (subst_Ty sigma_Ty s1)
+  | TyProd s0 => TyProd (subst_Ty sigma_Ty s0)
+  | TySum s0 => TySum (subst_Ty sigma_Ty s0)
   | TyUnit => TyUnit
   end.
 
@@ -137,8 +161,12 @@ subst_Ty sigma_Ty s = s :=
   | TyForall s0 s1 =>
       congr_TyForall (eq_refl s0)
         (idSubst_Ty (up_Ty_Ty sigma_Ty) (upId_Ty_Ty _ Eq_Ty) s1)
-  | TyProd s0 => congr_TyProd (list_id (idSubst_Ty sigma_Ty Eq_Ty) s0)
-  | TySum s0 => congr_TySum (list_id (idSubst_Ty sigma_Ty Eq_Ty) s0)
+  | TyList s0 => congr_TyList (list_id (idSubst_Ty sigma_Ty Eq_Ty) s0)
+  | TyListApp s0 s1 =>
+      congr_TyListApp (idSubst_Ty sigma_Ty Eq_Ty s0)
+        (idSubst_Ty sigma_Ty Eq_Ty s1)
+  | TyProd s0 => congr_TyProd (idSubst_Ty sigma_Ty Eq_Ty s0)
+  | TySum s0 => congr_TySum (idSubst_Ty sigma_Ty Eq_Ty s0)
   | TyUnit => congr_TyUnit
   end.
 
@@ -171,8 +199,12 @@ ren_Ty xi_Ty s = ren_Ty zeta_Ty s :=
       congr_TyForall (eq_refl s0)
         (extRen_Ty (upRen_Ty_Ty xi_Ty) (upRen_Ty_Ty zeta_Ty)
            (upExtRen_Ty_Ty _ _ Eq_Ty) s1)
-  | TyProd s0 => congr_TyProd (list_ext (extRen_Ty xi_Ty zeta_Ty Eq_Ty) s0)
-  | TySum s0 => congr_TySum (list_ext (extRen_Ty xi_Ty zeta_Ty Eq_Ty) s0)
+  | TyList s0 => congr_TyList (list_ext (extRen_Ty xi_Ty zeta_Ty Eq_Ty) s0)
+  | TyListApp s0 s1 =>
+      congr_TyListApp (extRen_Ty xi_Ty zeta_Ty Eq_Ty s0)
+        (extRen_Ty xi_Ty zeta_Ty Eq_Ty s1)
+  | TyProd s0 => congr_TyProd (extRen_Ty xi_Ty zeta_Ty Eq_Ty s0)
+  | TySum s0 => congr_TySum (extRen_Ty xi_Ty zeta_Ty Eq_Ty s0)
   | TyUnit => congr_TyUnit
   end.
 
@@ -206,8 +238,12 @@ subst_Ty sigma_Ty s = subst_Ty tau_Ty s :=
       congr_TyForall (eq_refl s0)
         (ext_Ty (up_Ty_Ty sigma_Ty) (up_Ty_Ty tau_Ty) (upExt_Ty_Ty _ _ Eq_Ty)
            s1)
-  | TyProd s0 => congr_TyProd (list_ext (ext_Ty sigma_Ty tau_Ty Eq_Ty) s0)
-  | TySum s0 => congr_TySum (list_ext (ext_Ty sigma_Ty tau_Ty Eq_Ty) s0)
+  | TyList s0 => congr_TyList (list_ext (ext_Ty sigma_Ty tau_Ty Eq_Ty) s0)
+  | TyListApp s0 s1 =>
+      congr_TyListApp (ext_Ty sigma_Ty tau_Ty Eq_Ty s0)
+        (ext_Ty sigma_Ty tau_Ty Eq_Ty s1)
+  | TyProd s0 => congr_TyProd (ext_Ty sigma_Ty tau_Ty Eq_Ty s0)
+  | TySum s0 => congr_TySum (ext_Ty sigma_Ty tau_Ty Eq_Ty s0)
   | TyUnit => congr_TyUnit
   end.
 
@@ -237,10 +273,13 @@ Fixpoint compRenRen_Ty (xi_Ty : nat -> nat) (zeta_Ty : nat -> nat)
       congr_TyForall (eq_refl s0)
         (compRenRen_Ty (upRen_Ty_Ty xi_Ty) (upRen_Ty_Ty zeta_Ty)
            (upRen_Ty_Ty rho_Ty) (up_ren_ren _ _ _ Eq_Ty) s1)
-  | TyProd s0 =>
-      congr_TyProd (list_comp (compRenRen_Ty xi_Ty zeta_Ty rho_Ty Eq_Ty) s0)
-  | TySum s0 =>
-      congr_TySum (list_comp (compRenRen_Ty xi_Ty zeta_Ty rho_Ty Eq_Ty) s0)
+  | TyList s0 =>
+      congr_TyList (list_comp (compRenRen_Ty xi_Ty zeta_Ty rho_Ty Eq_Ty) s0)
+  | TyListApp s0 s1 =>
+      congr_TyListApp (compRenRen_Ty xi_Ty zeta_Ty rho_Ty Eq_Ty s0)
+        (compRenRen_Ty xi_Ty zeta_Ty rho_Ty Eq_Ty s1)
+  | TyProd s0 => congr_TyProd (compRenRen_Ty xi_Ty zeta_Ty rho_Ty Eq_Ty s0)
+  | TySum s0 => congr_TySum (compRenRen_Ty xi_Ty zeta_Ty rho_Ty Eq_Ty s0)
   | TyUnit => congr_TyUnit
   end.
 
@@ -275,12 +314,15 @@ subst_Ty tau_Ty (ren_Ty xi_Ty s) = subst_Ty theta_Ty s :=
       congr_TyForall (eq_refl s0)
         (compRenSubst_Ty (upRen_Ty_Ty xi_Ty) (up_Ty_Ty tau_Ty)
            (up_Ty_Ty theta_Ty) (up_ren_subst_Ty_Ty _ _ _ Eq_Ty) s1)
+  | TyList s0 =>
+      congr_TyList
+        (list_comp (compRenSubst_Ty xi_Ty tau_Ty theta_Ty Eq_Ty) s0)
+  | TyListApp s0 s1 =>
+      congr_TyListApp (compRenSubst_Ty xi_Ty tau_Ty theta_Ty Eq_Ty s0)
+        (compRenSubst_Ty xi_Ty tau_Ty theta_Ty Eq_Ty s1)
   | TyProd s0 =>
-      congr_TyProd
-        (list_comp (compRenSubst_Ty xi_Ty tau_Ty theta_Ty Eq_Ty) s0)
-  | TySum s0 =>
-      congr_TySum
-        (list_comp (compRenSubst_Ty xi_Ty tau_Ty theta_Ty Eq_Ty) s0)
+      congr_TyProd (compRenSubst_Ty xi_Ty tau_Ty theta_Ty Eq_Ty s0)
+  | TySum s0 => congr_TySum (compRenSubst_Ty xi_Ty tau_Ty theta_Ty Eq_Ty s0)
   | TyUnit => congr_TyUnit
   end.
 
@@ -327,12 +369,16 @@ ren_Ty zeta_Ty (subst_Ty sigma_Ty s) = subst_Ty theta_Ty s :=
       congr_TyForall (eq_refl s0)
         (compSubstRen_Ty (up_Ty_Ty sigma_Ty) (upRen_Ty_Ty zeta_Ty)
            (up_Ty_Ty theta_Ty) (up_subst_ren_Ty_Ty _ _ _ Eq_Ty) s1)
+  | TyList s0 =>
+      congr_TyList
+        (list_comp (compSubstRen_Ty sigma_Ty zeta_Ty theta_Ty Eq_Ty) s0)
+  | TyListApp s0 s1 =>
+      congr_TyListApp (compSubstRen_Ty sigma_Ty zeta_Ty theta_Ty Eq_Ty s0)
+        (compSubstRen_Ty sigma_Ty zeta_Ty theta_Ty Eq_Ty s1)
   | TyProd s0 =>
-      congr_TyProd
-        (list_comp (compSubstRen_Ty sigma_Ty zeta_Ty theta_Ty Eq_Ty) s0)
+      congr_TyProd (compSubstRen_Ty sigma_Ty zeta_Ty theta_Ty Eq_Ty s0)
   | TySum s0 =>
-      congr_TySum
-        (list_comp (compSubstRen_Ty sigma_Ty zeta_Ty theta_Ty Eq_Ty) s0)
+      congr_TySum (compSubstRen_Ty sigma_Ty zeta_Ty theta_Ty Eq_Ty s0)
   | TyUnit => congr_TyUnit
   end.
 
@@ -380,12 +426,16 @@ subst_Ty tau_Ty (subst_Ty sigma_Ty s) = subst_Ty theta_Ty s :=
       congr_TyForall (eq_refl s0)
         (compSubstSubst_Ty (up_Ty_Ty sigma_Ty) (up_Ty_Ty tau_Ty)
            (up_Ty_Ty theta_Ty) (up_subst_subst_Ty_Ty _ _ _ Eq_Ty) s1)
+  | TyList s0 =>
+      congr_TyList
+        (list_comp (compSubstSubst_Ty sigma_Ty tau_Ty theta_Ty Eq_Ty) s0)
+  | TyListApp s0 s1 =>
+      congr_TyListApp (compSubstSubst_Ty sigma_Ty tau_Ty theta_Ty Eq_Ty s0)
+        (compSubstSubst_Ty sigma_Ty tau_Ty theta_Ty Eq_Ty s1)
   | TyProd s0 =>
-      congr_TyProd
-        (list_comp (compSubstSubst_Ty sigma_Ty tau_Ty theta_Ty Eq_Ty) s0)
+      congr_TyProd (compSubstSubst_Ty sigma_Ty tau_Ty theta_Ty Eq_Ty s0)
   | TySum s0 =>
-      congr_TySum
-        (list_comp (compSubstSubst_Ty sigma_Ty tau_Ty theta_Ty Eq_Ty) s0)
+      congr_TySum (compSubstSubst_Ty sigma_Ty tau_Ty theta_Ty Eq_Ty s0)
   | TyUnit => congr_TyUnit
   end.
 
@@ -474,10 +524,13 @@ ren_Ty xi_Ty s = subst_Ty sigma_Ty s :=
       congr_TyForall (eq_refl s0)
         (rinst_inst_Ty (upRen_Ty_Ty xi_Ty) (up_Ty_Ty sigma_Ty)
            (rinstInst_up_Ty_Ty _ _ Eq_Ty) s1)
-  | TyProd s0 =>
-      congr_TyProd (list_ext (rinst_inst_Ty xi_Ty sigma_Ty Eq_Ty) s0)
-  | TySum s0 =>
-      congr_TySum (list_ext (rinst_inst_Ty xi_Ty sigma_Ty Eq_Ty) s0)
+  | TyList s0 =>
+      congr_TyList (list_ext (rinst_inst_Ty xi_Ty sigma_Ty Eq_Ty) s0)
+  | TyListApp s0 s1 =>
+      congr_TyListApp (rinst_inst_Ty xi_Ty sigma_Ty Eq_Ty s0)
+        (rinst_inst_Ty xi_Ty sigma_Ty Eq_Ty s1)
+  | TyProd s0 => congr_TyProd (rinst_inst_Ty xi_Ty sigma_Ty Eq_Ty s0)
+  | TySum s0 => congr_TySum (rinst_inst_Ty xi_Ty sigma_Ty Eq_Ty s0)
   | TyUnit => congr_TyUnit
   end.
 

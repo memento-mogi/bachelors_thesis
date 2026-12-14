@@ -11,8 +11,7 @@ Lemma typar_refl :
   forall T, T ==> T.
 Proof.
   induction T using Ty_ind2; constructor; try assumption.
-  - apply Forall_Forall2_diag. assumption.
-  - apply Forall_Forall2_diag. assumption.
+  apply Forall_Forall2_diag. assumption.
 Qed.
 
 (* Renaming *)
@@ -40,8 +39,12 @@ Proof.
     + apply ren_ty_ty_betared.
   - eapply Forall2_map_lr; try eassumption.
     intros T T' [_ IH]. apply IH.
-  - eapply Forall2_map_lr; try eassumption.
-    intros T T' [_ IH]. apply IH.
+  - subst S. eapply TST_ListAppList.
+    + apply IHtype_par.
+    + eapply Forall2_map_lr.
+      * eassumption.
+      * intros T T' [_ IH]. apply IH.
+    + simpl. repeat (rewrite map_map). reflexivity.
 Qed.
 
 Lemma renTy_tyeq : forall T1 T2,
@@ -150,12 +153,14 @@ Proof.
       + apply IHkinding1. assumption.
       + apply IHkinding2. assumption.
     - apply K_All. apply IHkinding. apply ty_lookup_up_push_ty. assumption.
-    - apply K_Prod.
+    - apply K_List.
       eapply Forall_map_l; try eassumption.
       intros T [_ IH]. apply IH. assumption.
-    - apply K_Sum.
-      eapply Forall_map_l; try eassumption.
-      intros T [_ IH]. apply IH. assumption.
+    - eapply K_ListApp.
+      + apply IHkinding1. assumption.
+      + apply IHkinding2. assumption.
+    - apply K_Prod. apply IHkinding. assumption.
+    - apply K_Sum. apply IHkinding. assumption.
     - apply K_Unit. }
   split.
   - assumption.
@@ -275,8 +280,11 @@ Proof.
     + apply subst_ty_ty_betared.
   - eapply Forall2_map_lr; try eassumption.
     intros T T' [_ IH]. apply IH.
-  - eapply Forall2_map_lr; try eassumption.
-    intros T T' [_ IH]. apply IH.
+  - subst S. eapply TST_ListAppList.
+    + apply IHtype_par.
+    + eapply Forall2_map_lr; try eassumption.
+      intros T T' [_ IH]. apply IH.
+    + simpl. repeat (rewrite map_map). reflexivity.
 Qed.
 
 Lemma tysubst_preserves_tyeq :
@@ -383,12 +391,14 @@ Proof.
       + apply IHkinding1. assumption.
       + apply IHkinding2. assumption.
     - apply K_All. apply IHkinding. apply ty_lookup_subst_push_ty. assumption.
-    - apply K_Prod.
+    - apply K_List.
       eapply Forall_map_l; try eassumption.
       intros T [_ IH]. apply IH. assumption.
-    - apply K_Sum.
-      eapply Forall_map_l; try eassumption.
-      intros T [_ IH]. apply IH. assumption.
+    - eapply K_ListApp.
+      + apply IHkinding1. assumption.
+      + apply IHkinding2. assumption.
+    - apply K_Prod. apply IHkinding. assumption.
+    - apply K_Sum. apply IHkinding. assumption.
     - apply K_Unit. }
   split.
   - assumption.
@@ -463,9 +473,14 @@ Proof.
   - constructor.
     eapply Forall2_map_lr; try eassumption.
     intros T T' [_ IH]. apply IH. assumption.
-  - constructor.
-    eapply Forall2_map_lr; try eassumption.
-    intros T T' [_ IH]. apply IH. assumption.
+  - constructor; [apply IHtype_par1 | apply IHtype_par2]; assumption.
+  - subst S. eapply TST_ListAppList.
+    + apply IHtype_par. eassumption.
+    + eapply Forall2_map_lr; try eassumption.
+      intros T T' [_ IH]. apply IH. eassumption.
+    + simpl. repeat (rewrite map_map). reflexivity.
+  - constructor. apply IHtype_par. assumption.
+  - constructor. apply IHtype_par. assumption.
 Qed.
 
 (* Regularity *)
@@ -497,11 +512,11 @@ Proof.
       * inversion HJ; subst. assumption.
       * rewrite ty_lookup_tyshift in HJ. apply K_TVar. assumption.
   - assumption.
-  - apply K_Prod.
+  - apply K_Prod. apply K_List.
     eapply Forall2_Forall_r; try eassumption.
     intros t T [_ IH]. apply IH. assumption.
-  - apply IHtyping in HW. inversion HW.
-    eapply Forall_nth_error in H3; eassumption.
+  - apply IHtyping in HW. inversion HW. inversion H3.
+    eapply Forall_nth_error in H7; eassumption.
   - assumption.
   - assumption.
   - apply K_Unit.
@@ -570,22 +585,54 @@ Proof.
   - inversion HU.
     apply IHHT in H2 as [V [IH1 IH2] ].
     eexists. split; apply TST_All; eassumption.
-  - inversion HU. subst.
-    assert (HV: exists Vs, Forall2 type_par Ts' Vs /\ Forall2 type_par Ts'0 Vs).
+  - inversion HU. rename Ts'0 into Us.
+    assert (HV : exists Vs, Forall2 type_par Ts' Vs /\ Forall2 type_par Us Vs).
     + eapply Forall2_confluence.
       * apply H.
       * apply H1.
       * intros T S1 S2 [_ IH] HS2. apply IH. assumption.
-    + destruct HV as [Vs [HV1 HV2] ].
-      exists <{{ Prod Vs }}>. split; constructor; assumption.
-  - inversion HU. subst.
-    assert (HV: exists Vs, Forall2 type_par Ts' Vs /\ Forall2 type_par Ts'0 Vs).
-    + eapply Forall2_confluence.
-      * apply H.
-      * apply H1.
-      * intros T S1 S2 [_ IH] HS2. apply IH. assumption.
-    + destruct HV as [Vs [HV1 HV2] ].
-      exists <{{ Sum Vs }}>. split; constructor; assumption.
+    + destruct HV as [Vs [HV1 HV2] ]. eexists. split;
+      apply TST_List; eassumption.
+  - inversion HU.
+    + apply IHHT1 in H1 as [V1 [IH11 IH12] ].
+      apply IHHT2 in H3 as [V2 [IH21 IH22] ].
+      eexists. split; apply TST_ListApp; eassumption.
+    + subst T2 T3. rename T1'0 into U1, Ts' into Us.
+      apply IHHT1 in H1 as [V1 [IH11 IH12] ].
+      apply TST_List in H2.
+      apply IHHT2 in H2 as [V2 [IH21 IH22] ].
+      inversion HT2. rename Ts' into Ws. subst T2'.
+      inversion IH22. rename Ts' into Vs. subst V2.
+      inversion IH21. eexists. split.
+      * eapply TST_ListAppList; [eassumption | eassumption | reflexivity].
+      * apply TST_List. eapply Forall2_map_lr; [eassumption | ].
+        intros U V HUV. apply TST_App; assumption.
+  - subst S. inversion HU.
+    + subst T3. rename T1'0 into U1.
+      inversion H4. rename Ts'0 into Us. subst T2'.
+      apply IHHT in H2 as [V1 [IH11 IH12] ].
+      assert (HV : exists Vs, Forall2 type_par Ts' Vs /\ Forall2 type_par Us Vs).
+      * eapply Forall2_confluence; [apply H | apply H5 | ].
+        intros T S1 S2 [_ IH] HS2. apply IH. assumption.
+      * destruct HV as [Vs [HV1 HV2] ]. eexists. split.
+        { apply TST_List. eapply Forall2_map_lr; try eassumption.
+          intros U V HUV. apply TST_App; eassumption. }
+        { eapply TST_ListAppList; [eassumption | eassumption | reflexivity]. }
+    + subst T3. rename T1'0 into U1, Ts'0 into Us.
+      apply IHHT in H2 as [V1 [IH11 IH12] ].
+      assert (HV : exists Vs, Forall2 type_par Ts' Vs /\ Forall2 type_par Us Vs).
+      * eapply Forall2_confluence; [apply H | apply H3 | ].
+        intros T S1 S2 [_ IH] HS2. apply IH. assumption.
+      * destruct HV as [Vs [HV1 HV2] ].
+        eexists. split;
+        apply TST_List; eapply Forall2_map_lr; try eassumption;
+        intros U V HUV; apply TST_App; eassumption.
+  - inversion HU.
+    apply IHHT in H0 as [V [IH1 IH2] ].
+    eexists. split; apply TST_Prod; eassumption.
+  - inversion HU.
+    apply IHHT in H0 as [V [IH1 IH2] ].
+    eexists. split; apply TST_Sum; eassumption.
 Qed.
 
 
@@ -754,13 +801,13 @@ Proof.
     + apply IHForall2. assumption.
 Qed.
 
-Lemma typar_preserves_type_form_prod :
+Lemma typar_preserves_type_form_list :
   forall Ts T,
-  <{{ Prod Ts }}> ==>* T ->
+  <{{ {TyList Ts} }}> ==>* T ->
   exists Ts',
-  T = <{{ Prod Ts' }}> /\ Forall2 (clos_refl_trans_1n Ty type_par) Ts Ts'.
+  T = <{{ {TyList Ts'} }}> /\ Forall2 (clos_refl_trans_1n Ty type_par) Ts Ts'.
 Proof.
-  intros. remember <{{ Prod Ts }}> as S.
+  intros. remember <{{ {TyList Ts} }}> as S.
   generalize dependent HeqS. generalize dependent Ts.
   induction H; intros.
   - exists Ts. split.
@@ -777,15 +824,38 @@ Proof.
         { intros. econstructor; eassumption. }
 Qed.
 
+Lemma typar_preserves_type_form_prod :
+  forall T1 T,
+  <{{ Prod T1 }}> ==>* T ->
+  exists T1',
+  T = <{{ Prod T1' }}> /\ (T1 ==>* T1').
+Proof.
+  intros. remember <{{ Prod T1 }}> as S.
+  generalize dependent HeqS. generalize dependent T1.
+  induction H; intros.
+  - exists T1. split.
+    + assumption.
+    + apply rt1n_refl.
+  - rewrite HeqS in H. inversion H; subst.
+    edestruct IHclos_refl_trans_1n as [T1'' [HT HT1] ].
+    + reflexivity.
+    + exists T1''. split.
+      * assumption.
+      * econstructor; eassumption.
+Qed.
+
 Lemma invert_tyeq_prod :
   forall Ss Ts,
-  <{{ Prod Ss }}> === <{{ Prod Ts }}> ->
+  <{{ Prod {TyList Ss} }}> === <{{ Prod {TyList Ts} }}> ->
   Forall2 type_eq Ss Ts.
 Proof.
   intros. apply tyeq_implies_confluence in H as [U [H1 H2] ].
-  apply typar_preserves_type_form_prod in H1 as [Us [HU H1'] ].
-  apply typar_preserves_type_form_prod in H2 as [Vs [HV H2'] ].
-  subst U. inversion HV. subst Vs. clear HV.
+  apply typar_preserves_type_form_prod in H1 as [U1 [HU H1'] ].
+  apply typar_preserves_type_form_prod in H2 as [V1 [HV H2'] ].
+  subst U. inversion HV. subst V1. clear HV.
+  apply typar_preserves_type_form_list in H1' as [Us [HU1 H1''] ].
+  apply typar_preserves_type_form_list in H2' as [Vs [HV1 H2''] ].
+  subst U1. inversion HV1. subst Vs. clear HV1.
   eapply Forall2_typar_tyeq; eassumption.
 Qed.
 
@@ -793,8 +863,8 @@ Lemma invert_typing_tuple :
   forall Gamma ts T,
   <[ Gamma |-- tuple ts \in T ]> ->
   forall Ts,
-  T === <{{ Prod Ts }}> ->
-  <[[ Gamma |-- Prod Ts \in * ]]> ->
+  T === <{{ Prod {TyList Ts} }}> ->
+  <[[ Gamma |-- Prod {TyList Ts} \in * ]]> ->
   Forall2 (typing Gamma) ts Ts.
 Proof.
   intros Gamma ts T H.
@@ -806,7 +876,7 @@ Proof.
     + eapply clos_rst1n_trans; eassumption.
     + assumption.
   - inversion Heqt. subst.
-    apply invert_tyeq_prod in H0. inversion H1. subst.
+    apply invert_tyeq_prod in H0. inversion H1. inversion H4. subst.
     eapply Forall2_trans.
     + eassumption.
     + apply Forall2_Forall_r_and; eassumption.
@@ -814,37 +884,37 @@ Proof.
 Qed.
 
 Lemma typar_preserves_type_form_sum :
-  forall Ts T,
-  <{{ Sum Ts }}> ==>* T ->
-  exists Ts',
-  T = <{{ Sum Ts' }}> /\ Forall2 (clos_refl_trans_1n Ty type_par) Ts Ts'.
+  forall T1 T,
+  <{{ Sum T1 }}> ==>* T ->
+  exists T1',
+  T = <{{ Sum T1' }}> /\ (T1 ==>* T1').
 Proof.
-  intros. remember <{{ Sum Ts }}> as S.
-  generalize dependent HeqS. generalize dependent Ts.
+  intros. remember <{{ Sum T1 }}> as S.
+  generalize dependent HeqS. generalize dependent T1.
   induction H; intros.
-  - exists Ts. split.
+  - exists T1. split.
     + assumption.
-    + apply Forall2_refl. intros. apply rt1n_refl.
+    + apply rt1n_refl.
   - rewrite HeqS in H. inversion H; subst.
-    edestruct IHclos_refl_trans_1n as [Ts'' [HT HTs] ].
+    edestruct IHclos_refl_trans_1n as [T1'' [HT HT1] ].
     + reflexivity.
-    + exists Ts''. split.
+    + exists T1''. split.
       * assumption.
-      * eapply Forall2_trans.
-        { eassumption. }
-        { eassumption. }
-        { intros. econstructor; eassumption. }
+      * econstructor; eassumption.
 Qed.
 
 Lemma invert_tyeq_sum :
   forall Ss Ts,
-  <{{ Sum Ss }}> === <{{ Sum Ts }}> ->
+  <{{ Sum {TyList Ss} }}> === <{{ Sum {TyList Ts} }}> ->
   Forall2 type_eq Ss Ts.
 Proof.
   intros. apply tyeq_implies_confluence in H as [U [H1 H2] ].
-  apply typar_preserves_type_form_sum in H1 as [Us [HU H1'] ].
-  apply typar_preserves_type_form_sum in H2 as [Vs [HV H2'] ].
-  subst U. inversion HV. subst Vs. clear HV.
+  apply typar_preserves_type_form_sum in H1 as [U1 [HU H1'] ].
+  apply typar_preserves_type_form_sum in H2 as [V1 [HV H2'] ].
+  subst U. inversion HV. subst V1. clear HV.
+  apply typar_preserves_type_form_list in H1' as [Us [HU1 H1''] ].
+  apply typar_preserves_type_form_list in H2' as [Vs [HV1 H2''] ].
+  subst U1. inversion HV1. subst Vs. clear HV1.
   eapply Forall2_typar_tyeq; eassumption.
 Qed.
 
@@ -852,8 +922,8 @@ Lemma invert_typing_inj :
   forall Gamma i v T,
   <[ Gamma |-- inj i v \in T ]> ->
   forall Ts,
-  T === <{{ Sum Ts }}> ->
-  <[[ Gamma |-- Sum Ts \in * ]]> ->
+  T === <{{ Sum {TyList Ts} }}> ->
+  <[[ Gamma |-- Sum {TyList Ts} \in * ]]> ->
   exists Ti, nth_error Ts i = Some Ti /\ <[ Gamma |-- v \in Ti ]>.
 Proof.
   intros Gamma i v T H.
@@ -865,14 +935,14 @@ Proof.
     + eapply clos_rst1n_trans; eassumption.
     + assumption.
   - inversion Heqt. subst.
-    apply invert_tyeq_sum in H2. inversion H3. subst.
+    apply invert_tyeq_sum in H2. inversion H3. inversion H6. subst.
     destruct (Forall2_nth_error_l _ _ _ _ _ _ _ H2 H0) as [Ti' [HTi' HT] ].
     exists Ti'. split.
     + assumption.
     + eapply T_Conv.
       * eassumption.
       * assumption.
-      * eapply Forall_nth_error in H6; eassumption.
+      * eapply Forall_nth_error in H10; eassumption.
 Qed.
 
 (* Preservation *)
@@ -948,15 +1018,22 @@ Proof.
   - inversion H2; subst.
     + eapply invert_typing_inj in H as [Ti [HTi Hv] ];
       [ | apply rst1n_refl | eapply regularity; eassumption ].
-      destruct (Forall2_nth_error_l _ _ _ _ _ _ _ H0 H7) as [Ti' [HTi' [Ht _] ] ].
+      destruct (Forall2_nth_error_l _ _ _ _ _ _ _ H0 H8) as [Ti' [HTi' [Ht _] ] ].
       rewrite HTi in HTi'. inversion HTi'. subst.
       eapply T_App.
       * eassumption.
       * assumption.
     + eapply T_Case.
       * apply IHtyping; assumption.
-      * eapply Forall2_impl; try eassumption.
-        intros t Ti [Ht _]. assumption.
+      * eapply Forall2_impl; try eassumption. simpl.
+        intros t T [H' _]. assumption.
+      * assumption.
+    + eapply T_Case.
+      * eassumption.
+      * eapply Forall2_replace.
+        { eassumption. }
+        { intros t T [H' _]. assumption. }
+        { intros Ti [_ H']. apply H'; assumption. }
       * assumption.
   - inversion H.
 Qed.
@@ -1073,8 +1150,8 @@ Proof.
     + eexists. apply ST_TApp. eassumption.
   - apply IHtyping. assumption.
   - destruct (list_progress ts) as [Hvs | [vs [t [t' [ts' [Heq [Hvs Hs] ] ] ] ] ] ].
-    + eapply Forall2_Forall_l; try eassumption.
-      intros t T [_ IH]. apply IH. assumption.
+    { eapply Forall2_Forall_l; try eassumption.
+      intros t T [_ IH]. apply IH. assumption. }
     + left. apply v_tuple. assumption.
     + right. subst ts. eexists. apply ST_Tuple; eassumption.
   - right. destruct (IHtyping HG) as [Hv1 | [t1' Hs1] ].
@@ -1094,13 +1171,19 @@ Proof.
   - right. destruct (IHtyping HG) as [Hv1 | [t1' Hs1] ].
     + destruct Hv1;
       try discriminate (typing_canonical_forms_agree _ _ _ _ _ H eq_refl eq_refl).
-      eapply invert_typing_inj in H as [Ti [HTi Hv] ].
-      * destruct (Forall2_nth_error_r _ _ _ _ _ _ _ H0 HTi) as [t [Ht _] ].
-        eexists. eapply ST_CaseInj; eassumption.
+      remember H as H'. clear HeqH'.
+      apply invert_typing_inj with (Ts:=Ts) in H as [Ti [HTi Hv] ].
+      * destruct (list_progress ts) as [Hvs | [vs [t [t' [ts' [Heq [Hvs Hs] ] ] ] ] ] ].
+        { eapply Forall2_Forall_l; try eassumption.
+          intros t T [_ IH]. apply IH. assumption. }
+        { destruct (Forall2_nth_error_r _ _ _ _ _ _ _ H0 HTi) as [t [H _] ].
+          eexists. apply ST_CaseInj; try eassumption. }
+        { eexists. subst ts. apply ST_Case2; try eassumption.
+          constructor. assumption.  }  
       * apply rst1n_refl.
       * eapply regularity.
         { eassumption. }
         { intros x U HU. rewrite HG in HU. discriminate HU. }
-    + eexists. apply ST_Case. eassumption.
+    + eexists. apply ST_Case1. eassumption.
   - left. apply v_unit.
 Qed.

@@ -6,13 +6,16 @@ nat : Type
 
 KiStar : Ki
 KiArr : Ki -> Ki -> Ki
+KiList : Ki -> Ki
 
 TyAbs : Ki -> (bind Ty in Ty) -> Ty
 TyApp : Ty -> Ty -> Ty
 TyFun : Ty -> Ty -> Ty
 TyForall : Ki -> (bind Ty in Ty) -> Ty
-TyProd : "list" (Ty) -> Ty
-TySum : "list" (Ty) -> Ty
+TyList : "list" (Ty) -> Ty
+TyListApp : Ty -> Ty -> Ty
+TyProd : Ty -> Ty
+TySum : Ty -> Ty
 TyUnit : Ty
 
 TmAbs : Ty -> (bind Tm in Tm) -> Tm
