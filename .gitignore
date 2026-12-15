@@ -7,4 +7,5 @@
 *.aux
 *.Makefile.d
 *.conf
+playground/
 TODO.md
