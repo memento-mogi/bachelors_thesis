@@ -32,7 +32,7 @@ Proof.
        try apply IHtype_par1;
        try apply IHtype_par2
     ).
-  - subst S. eapply TST_Red.
+  - subst S. eapply TYPAR_Red.
     + apply IHtype_par1.
     + apply IHtype_par2.
     + apply ren_ty_ty_betared.
@@ -242,7 +242,7 @@ Proof.
        try apply IHtype_par2
     ).
   - apply typar_refl.
-  - subst S. eapply TST_Red.
+  - subst S. eapply TYPAR_Red.
     + apply IHtype_par1.
     + apply IHtype_par2.
     + apply subst_ty_ty_betared.
@@ -399,7 +399,7 @@ Proof.
     + constructor.
     + apply renTy_typar. apply Hsig.
   - constructor; [apply IHtype_par1 | apply IHtype_par2]; assumption.
-  - subst S. eapply TST_Red; [ | | apply subst_ty_ty_betared ].
+  - subst S. eapply TYPAR_Red; [ | | apply subst_ty_ty_betared ].
     + apply IHtype_par1. intros [|n].
       * constructor.
       * apply renTy_typar. apply Hsig.
@@ -470,7 +470,7 @@ Proof.
   - inversion HU.
     + apply IHHT1 in H1 as [V1 [IH11 IH12] ].
       apply IHHT2 in H3 as [V2 [IH21 IH22] ].
-      eexists. split; apply TST_App; eassumption.
+      eexists. split; apply TYPAR_App; eassumption.
     + subst T3.
       rename S into T3, T1'0 into U11, T2'0 into U2, T0 into T11.
       assert (HT1': T1 ==> <{{ \:: K, U11 }}>); subst T1.
@@ -480,7 +480,7 @@ Proof.
       apply IHHT2 in H2 as [V2 [IH21 IH22] ].
       inversion IH11. rename T2'0 into V11. subst V1.
       exists (ty_ty_betared V11 V2). split.
-      * eapply TST_Red; try eassumption. reflexivity.
+      * eapply TYPAR_Red; try eassumption. reflexivity.
       * inversion IH12.
         apply tytybetared_typar_lemma; assumption.
   - inversion HU.
@@ -491,7 +491,7 @@ Proof.
       apply IHHT2 in H4 as [V2 [IH21 IH22] ].
       exists (ty_ty_betared V11 V2). split.
       * apply tytybetared_typar_lemma; assumption.
-      * eapply TST_Red; try eassumption. reflexivity.
+      * eapply TYPAR_Red; try eassumption. reflexivity.
     + rename T1'0 into U1, T2'0 into U2.
       apply IHHT1 in H3 as [V1 [IH11 IH12] ].
       apply IHHT2 in H5 as [V2 [IH21 IH22] ].
@@ -501,10 +501,10 @@ Proof.
   - inversion HU.
     apply IHHT1 in H1 as [V1 [IH11 IH12] ].
     apply IHHT2 in H3 as [V2 [IH21 IH22] ].
-    eexists. split; apply TST_Arr; eassumption.
+    eexists. split; apply TYPAR_Arr; eassumption.
   - inversion HU.
     apply IHHT in H2 as [V [IH1 IH2] ].
-    eexists. split; apply TST_All; eassumption.
+    eexists. split; apply TYPAR_All; eassumption.
 Qed.
 
 Lemma confluence_multi_single :
@@ -794,15 +794,15 @@ Proof.
     + destruct (IHtyping2 HG) as [Hv2 | [t2' Hs2] ].
       * destruct Hv1;
         try discriminate (typing_canonical_forms_agree _ _ _ _ _ H eq_refl eq_refl).
-        eexists. apply ST_AppAbs. assumption.
-      * eexists. apply ST_App2; eassumption.
-    + eexists. apply ST_App1. eassumption.
+        eexists. apply EV_AppAbs. assumption.
+      * eexists. apply EV_App2; eassumption.
+    + eexists. apply EV_App1. eassumption.
   - left. apply v_tyabs.
   - right. destruct (IHtyping HG) as [Hv1 | [t1' Hs1] ].
     + destruct Hv1;
       try discriminate (typing_canonical_forms_agree _ _ _ _ _ H eq_refl eq_refl).
-      eexists. apply ST_TAppAbs.
-    + eexists. apply ST_TApp. eassumption.
+      eexists. apply EV_TAppAbs.
+    + eexists. apply EV_TApp. eassumption.
   - apply IHtyping. assumption.
   - left. apply v_unit.
 Qed.

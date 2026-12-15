@@ -62,40 +62,40 @@ Inductive value : Tm -> Prop :=
 Reserved Notation "t '-->' t'" (at level 40).
 
 Inductive eval : Tm -> Tm -> Prop :=
-  | ST_AppAbs : forall T t v,
+  | EV_LamApp : forall T t v,
       value v ->
       <{ (\:T, t) v }> --> tm_tm_betared t v
-  | ST_App1 : forall t1 t1' t2,
+  | EV_AppL : forall t1 t1' t2,
       t1 --> t1' ->
       <{ t1 t2 }> --> <{ t1' t2 }>
-  | ST_App2 : forall v1 t2 t2',
+  | EV_AppR : forall v1 t2 t2',
       value v1 ->
       t2 --> t2' ->
       <{ v1 t2 }> --> <{ v1 t2' }>
-  | ST_TAppAbs : forall t1 T,
+  | EV_TypeLamApp : forall t1 T,
       <{ (\\, t1) [T] }> --> tm_ty_betared t1 T
-  | ST_TApp : forall t1 t1' T,
+  | EV_TypeApp : forall t1 t1' T,
       t1 --> t1' ->
       <{ t1 [T] }> --> <{ t1' [T] }>
-  | ST_Tuple : forall vs t t' ts,
+  | EV_ProdIntro : forall vs t t' ts,
       Forall value vs ->
       t --> t' ->
       <{ tuple (vs ++ t :: ts) }> --> <{ tuple (vs ++ t' :: ts) }>
-  | ST_ProjTuple : forall i ts v,
+  | EV_ProdElimIntro : forall i ts v,
       Forall value ts ->
       nth_error ts i = Some v ->
       <{ proj i (tuple ts) }> --> v
-  | ST_Proj : forall i t1 t1',
+  | EV_ProdElim : forall i t1 t1',
       t1 --> t1' ->
       <{ proj i t1 }> --> <{ proj i t1' }>
-  | ST_Inj : forall i t1 t1',
+  | EV_SumIntro : forall i t1 t1',
       t1 --> t1' ->
       <{ inj i t1 }> --> <{ inj i t1' }>
-  | ST_CaseInj : forall i v ts t,
+  | EV_SumElimIntro : forall i v ts t,
       value v ->
       nth_error ts i = Some t ->
       <{ case (inj i v) of ts }> --> <{ t v }>
-  | ST_Case : forall t t' ts,
+  | EV_SumElimL : forall t t' ts,
       t --> t' ->
       <{ case t of ts }> --> <{ case t' of ts }>
 

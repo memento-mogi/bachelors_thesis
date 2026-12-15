@@ -130,44 +130,44 @@ Definition tm_ty_betared (t : Tm) (T : Ty) : Tm :=
   subst_Tm (scons T TyVar) TmVar t.
 
 Inductive eval : Tm -> Tm -> Prop :=
-  | ST_AppAbs : forall T t v,
+  | EV_LamApp : forall T t v,
          value v ->
          <{ (\:T, t) v }> --> tm_tm_betared t v
-  | ST_App1 : forall t1 t1' t2,
+  | EV_AppL : forall t1 t1' t2,
          t1 --> t1' ->
          <{ t1 t2 }> --> <{ t1' t2 }>
-  | ST_App2 : forall v1 t2 t2',
+  | EV_AppR : forall v1 t2 t2',
          value v1 ->
          t2 --> t2' ->
          <{ v1 t2 }> --> <{ v1  t2' }>
-  | ST_TAppAbs : forall K t1 T,
+  | EV_TypeLamApp : forall K t1 T,
       <{ (\::K, t1) [T] }> --> tm_ty_betared t1 T
-  | ST_TApp : forall t1 t1' T,
+  | EV_TypeApp : forall t1 t1' T,
          t1 --> t1' ->
          <{ t1[T] }> --> <{ t1'[T] }>
-  | ST_Tuple : forall vs ti ti' ts,
+  | EV_ProdIntro : forall vs ti ti' ts,
       Forall value vs ->
       ti --> ti' ->
       <{ tuple (vs ++ ti :: ts) }> --> <{ tuple (vs ++ ti' :: ts) }>
-  | ST_ProjTuple : forall i vs t',
+  | EV_ProdElimIntro : forall i vs t',
       Forall value vs ->
       nth_error vs i = Some t' ->
       <{ proj i (tuple vs) }> --> t'
-  | ST_Proj : forall i t1 t1',
+  | EV_ProdElim : forall i t1 t1',
       t1 --> t1' ->
       <{ proj i t1 }> --> <{ proj i t1' }>
-  | ST_Inj : forall i t1 t1',
+  | EV_SumIntro : forall i t1 t1',
       t1 --> t1' ->
       <{ inj i t1 }> --> <{ inj i t1' }>
-  | ST_CaseInj : forall i v vs t,
+  | EV_SumElimIntro : forall i v vs t,
       value v ->
       Forall value vs ->
       nth_error vs i = Some t ->
       <{ case (inj i v) of vs }> --> <{ t v }>
-  | ST_Case1 : forall t t' ts,
+  | EV_SumElimL : forall t t' ts,
       t --> t' ->
       <{ case t of ts }> --> <{ case t' of ts }>
-  | ST_Case2 : forall v vs ti ti' ts,
+  | EV_SumElimR : forall v vs ti ti' ts,
       value v ->
       Forall value vs ->
       ti --> ti' ->
@@ -334,45 +334,45 @@ Definition ty_ty_betared (T1 T2 : Ty) : Ty :=
 Reserved Notation "T ==> T'" (at level 97).
 
 Inductive type_par : Ty -> Ty -> Prop :=
-  | TST_Var : forall (X : nat),
+  | TYPAR_Var : forall (X : nat),
       <{{ X }}> ==> <{{ X }}>
-  | TST_Unit :
+  | TYPAR_Unit :
       <{{ Unit }}> ==> <{{ Unit }}>
-  | TST_Abs : forall K1 T2 T2',
+  | TYPAR_Lam : forall K1 T2 T2',
       T2 ==> T2' ->
       <{{ \::K1, T2 }}> ==> <{{ \::K1, T2' }}>
-  | TST_App : forall T1 T1' T2 T2',
+  | TYPAR_App : forall T1 T1' T2 T2',
       T1 ==> T1' ->
       T2 ==> T2' ->
       <{{ T1 T2 }}> ==> <{{ T1' T2' }}>
-  | TST_Red : forall K T1 T1' T2 T2' S,
+  | TYPAR_LamApp : forall K T1 T1' T2 T2' S,
       T1 ==> T1' ->
       T2 ==> T2' ->
       S = ty_ty_betared T1' T2' ->
       <{{ (\::K, T1) T2 }}> ==> S
-  | TST_Arr : forall T1 T1' T2 T2',
+  | TYPAR_Arr : forall T1 T1' T2 T2',
       T1 ==> T1' ->
       T2 ==> T2' ->
       <{{ T1 -> T2 }}> ==> <{{ T1' -> T2' }}>
-  | TST_All : forall K1 T2 T2',
+  | TYPAR_Scheme : forall K1 T2 T2',
       T2 ==> T2' ->
       <{{ -/::K1, T2 }}> ==> <{{ -/::K1, T2' }}>
-  | TST_List : forall Ts Ts',
+  | TYPAR_List : forall Ts Ts',
       Forall2 type_par Ts Ts' ->
       <{{ {TyList Ts} }}> ==> <{{ {TyList Ts'} }}>
-  | TST_ListApp : forall T1 T1' T2 T2',
+  | TYPAR_ListApp : forall T1 T1' T2 T2',
       T1 ==> T1' ->
       T2 ==> T2' ->
       <{{ T1 ⟦T2⟧ }}> ==> <{{ T1' ⟦T2'⟧ }}>
-  | TST_ListAppList : forall T1 T1' Ts Ts' S,
+  | TYPAR_ListAppList : forall T1 T1' Ts Ts' S,
       T1 ==> T1' ->
       Forall2 type_par Ts Ts' ->
       S = TyList (map (TyApp T1') Ts') ->
       <{{ T1 ⟦{TyList Ts}⟧ }}> ==> S
-  | TST_Prod : forall T1 T1',
+  | TYPAR_Prod : forall T1 T1',
       T1 ==> T1' ->
       <{{ Prod T1 }}> ==> <{{ Prod T1' }}>
-  | TST_Sum : forall T1 T1',
+  | TYPAR_Sum : forall T1 T1',
       T1 ==> T1' ->
       <{{ Sum T1 }}> ==> <{{ Sum T1' }}>
 where " T ==> T' " := (type_par T T') : fomega_scope.
@@ -430,35 +430,35 @@ Fixpoint type_par_ind2 (P : Ty -> Ty -> Prop)
       end
   in
   match H in type_par T T' return P T T' with
-  | TST_Var X => H_Var X
-  | TST_Unit => H_Unit
-  | TST_Abs K1 T2 T2' H1 =>
+  | TYPAR_Var X => H_Var X
+  | TYPAR_Unit => H_Unit
+  | TYPAR_Lam K1 T2 T2' H1 =>
       H_Abs K1 T2 T2' H1 (type_par_ind2 P H_Var H_Unit H_Abs H_App H_Red H_Arr H_All H_List H_ListApp H_ListAppList H_Prod H_Sum _ _ H1)
-  | TST_App T1 T1' T2 T2' H1 H2 =>
+  | TYPAR_App T1 T1' T2 T2' H1 H2 =>
       H_App T1 T1' T2 T2'
         H1 (type_par_ind2 P H_Var H_Unit H_Abs H_App H_Red H_Arr H_All H_List H_ListApp H_ListAppList H_Prod H_Sum _ _ H1)
         H2 (type_par_ind2 P H_Var H_Unit H_Abs H_App H_Red H_Arr H_All H_List H_ListApp H_ListAppList H_Prod H_Sum _ _ H2)
-  | TST_Red K T1 T1' T2 T2' S3 H1 H2 Heq =>
+  | TYPAR_LamApp K T1 T1' T2 T2' S3 H1 H2 Heq =>
       H_Red K T1 T1' T2 T2' S3
         H1 (type_par_ind2 P H_Var H_Unit H_Abs H_App H_Red H_Arr H_All H_List H_ListApp H_ListAppList H_Prod H_Sum _ _ H1)
         H2 (type_par_ind2 P H_Var H_Unit H_Abs H_App H_Red H_Arr H_All H_List H_ListApp H_ListAppList H_Prod H_Sum _ _ H2) Heq
-  | TST_Arr T1 T1' T2 T2' H1 H2 =>
+  | TYPAR_Arr T1 T1' T2 T2' H1 H2 =>
       H_Arr T1 T1' T2 T2'
         H1 (type_par_ind2 P H_Var H_Unit H_Abs H_App H_Red H_Arr H_All H_List H_ListApp H_ListAppList H_Prod H_Sum _ _ H1)
         H2 (type_par_ind2 P H_Var H_Unit H_Abs H_App H_Red H_Arr H_All H_List H_ListApp H_ListAppList H_Prod H_Sum _ _ H2)
-  | TST_All K1 T2 T2' H1 =>
+  | TYPAR_Scheme K1 T2 T2' H1 =>
       H_All K1 T2 T2' H1 (type_par_ind2 P H_Var H_Unit H_Abs H_App H_Red H_Arr H_All H_List H_ListApp H_ListAppList H_Prod H_Sum _ _ H1)
-  | TST_List Ts Ts' HF => H_List Ts Ts' (allP Ts Ts' HF)
-  | TST_ListApp T1 T1' T2 T2' H1 H2 =>
+  | TYPAR_List Ts Ts' HF => H_List Ts Ts' (allP Ts Ts' HF)
+  | TYPAR_ListApp T1 T1' T2 T2' H1 H2 =>
       H_ListApp T1 T1' T2 T2'
         H1 (type_par_ind2 P H_Var H_Unit H_Abs H_App H_Red H_Arr H_All H_List H_ListApp H_ListAppList H_Prod H_Sum _ _ H1)
         H2 (type_par_ind2 P H_Var H_Unit H_Abs H_App H_Red H_Arr H_All H_List H_ListApp H_ListAppList H_Prod H_Sum _ _ H2)
-  | TST_ListAppList T1 T1' Ts Ts' S3 H1 HF Heq =>
+  | TYPAR_ListAppList T1 T1' Ts Ts' S3 H1 HF Heq =>
       H_ListAppList T1 T1' Ts Ts' S3
         H1 (type_par_ind2 P H_Var H_Unit H_Abs H_App H_Red H_Arr H_All H_List H_ListApp H_ListAppList H_Prod H_Sum _ _ H1) (allP Ts Ts' HF) Heq
-  | TST_Prod T1 T1' H1 =>
+  | TYPAR_Prod T1 T1' H1 =>
       H_Prod T1 T1' H1 (type_par_ind2 P H_Var H_Unit H_Abs H_App H_Red H_Arr H_All H_List H_ListApp H_ListAppList H_Prod H_Sum _ _ H1)
-  | TST_Sum T1 T1' H1 =>
+  | TYPAR_Sum T1 T1' H1 =>
       H_Sum T1 T1' H1 (type_par_ind2 P H_Var H_Unit H_Abs H_App H_Red H_Arr H_All H_List H_ListApp H_ListAppList H_Prod H_Sum _ _ H1)
   end.
 

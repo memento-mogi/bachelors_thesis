@@ -130,35 +130,35 @@ Definition tm_tm_betared (t v : Tm) : Tm :=
   subst_Tm (scons v TmVar) t.
 
 Inductive eval : Tm -> Tm -> Prop :=
-  | ST_AppAbs : forall T t v,
+  | EV_LamApp : forall T t v,
          value v ->
          <{ (\:T, t) v }> --> tm_tm_betared t v
-  | ST_App1 : forall t1 t1' t2,
+  | EV_AppL : forall t1 t1' t2,
          t1 --> t1' ->
          <{ t1 t2 }> --> <{ t1' t2 }>
-  | ST_App2 : forall v1 t2 t2',
+  | EV_AppR : forall v1 t2 t2',
          value v1 ->
          t2 --> t2' ->
          <{ v1 t2 }> --> <{ v1  t2' }>
-  | ST_Tuple : forall vs t t' ts,
+  | EV_ProdIntro : forall vs t t' ts,
       Forall value vs ->
       t --> t' ->
       <{ tuple (vs ++ t :: ts) }> --> <{ tuple (vs ++ t' :: ts) }>
-  | ST_ProjTuple : forall i ts v,
+  | EV_ProdElimIntro : forall i ts v,
       Forall value ts ->
       nth_error ts i = Some v ->
       <{ proj i (tuple ts) }> --> v
-  | ST_Proj : forall i t1 t1',
+  | EV_ProdElim : forall i t1 t1',
       t1 --> t1' ->
       <{ proj i t1 }> --> <{ proj i t1' }>
-  | ST_Inj : forall i t1 t1',
+  | EV_SumIntro : forall i t1 t1',
       t1 --> t1' ->
       <{ inj i t1 }> --> <{ inj i t1' }>
-  | ST_CaseInj : forall i v ts t,
+  | EV_SumElimIntro : forall i v ts t,
       value v ->
       nth_error ts i = Some t ->
       <{ case (inj i v) of ts }> --> <{ t v }>
-  | ST_Case : forall t t' ts,
+  | EV_SumElimL : forall t t' ts,
       t --> t' ->
       <{ case t of ts }> --> <{ case t' of ts }>
 
@@ -174,72 +174,72 @@ Reserved Notation "t ==>tm t'" (at level 97).
 Reserved Notation "T ==>ty T'" (at level 97).
 
 Inductive tm_par : Tm -> Tm -> Prop :=
-  | TMST_Var : forall (x : nat),
+  | TMPAR_Var : forall (x : nat),
       <{ x }> ==>tm <{ x }>
-  | TMST_Unit :
+  | TMPAR_Unit :
       <{ unit }> ==>tm <{ unit }>
-  | TMST_Abs : forall T1 T1' t2 t2',
+  | TMPAR_Lam : forall T1 T1' t2 t2',
       T1 ==>ty T1' ->
       t2 ==>tm t2' ->
       <{ \:T1, t2 }> ==>tm <{ \:T1', t2' }>
-  | TMST_App : forall t1 t1' t2 t2',
+  | TMPAR_App : forall t1 t1' t2 t2',
       t1 ==>tm t1' ->
       t2 ==>tm t2' ->
       <{ t1 t2 }> ==>tm <{ t1' t2' }>
-  | TMST_Red : forall T t1 t1' t2 t2' t',
+  | TMPAR_LamApp : forall T t1 t1' t2 t2' t',
       t1 ==>tm t1' ->
       t2 ==>tm t2' ->
       t' = tm_tm_betared t1' t2' ->
       <{ (\:T, t1) t2 }> ==>tm t'
-  | TMST_Tuple : forall ts ts',
+  | TMPAR_ProdIntro : forall ts ts',
       Forall2 tm_par ts ts' ->
       <{ tuple ts }> ==>tm <{ tuple ts' }>
-  | TMST_Proj : forall i t1 t1',
+  | TMPAR_ProdElim : forall i t1 t1',
       t1 ==>tm t1' ->
       <{ proj i t1 }> ==>tm <{ proj i t1' }>
-  | TMST_ProjTuple : forall i ts ts' t',
+  | TMPAR_ProdElimIntro : forall i ts ts' t',
       Forall2 tm_par ts ts' ->
       nth_error ts' i = Some t' ->
       <{ proj i (tuple ts) }> ==>tm t'
-  | TMST_Inj : forall i t1 t1',
+  | TMPAR_SumIntro : forall i t1 t1',
       t1 ==>tm t1' ->
       <{ inj i t1 }> ==>tm <{ inj i t1' }>
-  | TMST_Case : forall t t' ts ts',
+  | TMPAR_SumElim : forall t t' ts ts',
       t ==>tm t' ->
       Forall2 tm_par ts ts' ->
       <{ case t of ts }> ==>tm <{ case t' of ts' }>
-  | TMST_CaseInj : forall i t t' ts ts' ti',
+  | TMPAR_SumElimIntro : forall i t t' ts ts' ti',
       t ==>tm t' ->
       Forall2 tm_par ts ts' ->
       nth_error ts' i = Some ti' ->
       <{ case (inj i t) of ts }> ==>tm <{ ti' t' }>
 
 with ty_par : Ty -> Ty -> Prop :=
-  | TST_Var : forall (X : nat),
+  | TYPAR_Var : forall (X : nat),
       <{{ X }}> ==>ty <{{ X }}>
-  | TST_Unit :
+  | TYPAR_Unit :
       <{{ Unit }}> ==>ty <{{ Unit }}>
-  | TST_Pi : forall T1 T2 T1' T2',
+  | TYPAR_Pi : forall T1 T2 T1' T2',
       T1 ==>ty T1' ->
       T2 ==>ty T2' ->
       <{{ ||:T1, T2 }}> ==>ty <{{ ||:T1', T2' }}>
-  | TST_Abs : forall T1 T2 T1' T2',
+  | TYPAR_Lam : forall T1 T2 T1' T2',
       T1 ==>ty T1' ->
       T2 ==>ty T2' ->
       <{{ \:T1, T2 }}> ==>ty <{{ \:T1', T2' }}>
-  | TST_App : forall T1 T1' t2 t2',
+  | TYPAR_App : forall T1 T1' t2 t2',
       T1 ==>ty T1' ->
       t2 ==>tm t2' ->
       <{{ T1 t2 }}> ==>ty <{{ T1' t2' }}>
-  | TST_Red : forall T T1 T1' t2 t2' S,
+  | TYPAR_LamApp : forall T T1 T1' t2 t2' S,
       T1 ==>ty T1' ->
       t2 ==>tm t2' ->
       S = ty_tm_betared T1' t2' ->
       <{{ (\:T, T1) t2 }}> ==>ty S
-  | TST_Prod : forall Ts Ts',
+  | TYPAR_Prod : forall Ts Ts',
       Forall2 ty_par Ts Ts' ->
       <{{ Prod Ts }}> ==>ty <{{ Prod Ts' }}>
-  | TST_Sum : forall Ts Ts',
+  | TYPAR_Sum : forall Ts Ts',
       Forall2 ty_par Ts Ts' ->
       <{{ Sum Ts }}> ==>ty <{{ Sum Ts' }}>
 
@@ -251,74 +251,74 @@ Section tm_ty_par_ind2.
   Variable P_Tm : Tm -> Tm -> Prop.
   Variable P_Ty : Ty -> Ty -> Prop.
 
-  Hypothesis H_TMST_Var : forall x : nat, P_Tm (TmVar x) (TmVar x).
-  Hypothesis H_TMST_Unit : P_Tm TmUnit TmUnit.
-  Hypothesis H_TMST_Abs : forall (T1 T1' : Ty) (t2 t2' : Tm) (H1 : T1 ==>ty T1'),
+  Hypothesis H_TMPAR_Var : forall x : nat, P_Tm (TmVar x) (TmVar x).
+  Hypothesis H_TMPAR_Unit : P_Tm TmUnit TmUnit.
+  Hypothesis H_TMPAR_Lam : forall (T1 T1' : Ty) (t2 t2' : Tm) (H1 : T1 ==>ty T1'),
     P_Ty T1 T1' ->
     forall H2 : t2 ==>tm t2',
     P_Tm t2 t2' ->
     P_Tm (TmAbs T1 t2) (TmAbs T1' t2').
-  Hypothesis H_TMST_App : forall (t1 t1' t2 t2' : Tm) (H1 : t1 ==>tm t1'),
+  Hypothesis H_TMPAR_App : forall (t1 t1' t2 t2' : Tm) (H1 : t1 ==>tm t1'),
     P_Tm t1 t1' ->
     forall H2 : t2 ==>tm t2',
     P_Tm t2 t2' ->
     P_Tm (TmApp t1 t2) (TmApp t1' t2').
-  Hypothesis H_TMST_Red : forall (T : Ty) (t1 t1' t2 t2' t' : Tm) (H1 : t1 ==>tm t1'),
+  Hypothesis H_TMPAR_LamApp : forall (T : Ty) (t1 t1' t2 t2' t' : Tm) (H1 : t1 ==>tm t1'),
     P_Tm t1 t1' ->
     forall H2 : t2 ==>tm t2',
     P_Tm t2 t2' ->
     forall Heq : t' = tm_tm_betared t1' t2',
     P_Tm (TmApp (TmAbs T t1) t2) t'.
-  Hypothesis H_TMST_Tuple : forall ts ts' : list Tm,
+  Hypothesis H_TMPAR_ProdIntro : forall ts ts' : list Tm,
     Forall2 (fun t t' => (t ==>tm t') /\ P_Tm t t') ts ts' ->
     P_Tm (TmTuple ts) (TmTuple ts').
-  Hypothesis H_TMST_Proj : forall (i : nat) (t1 t1' : Tm) (H : t1 ==>tm t1'),
+  Hypothesis H_TMPAR_ProdElim : forall (i : nat) (t1 t1' : Tm) (H : t1 ==>tm t1'),
     P_Tm t1 t1' ->
     P_Tm (TmProj i t1) (TmProj i t1').
-  Hypothesis H_TMST_ProjTuple : forall (i : nat) (ts ts' : list Tm) (t' : Tm),
+  Hypothesis H_TMPAR_ProdElimIntro : forall (i : nat) (ts ts' : list Tm) (t' : Tm),
     Forall2 (fun t t' => (t ==>tm t') /\ P_Tm t t') ts ts' ->
     forall Hi : nth_error ts' i = Some t',
     P_Tm (TmProj i (TmTuple ts)) t'.
-  Hypothesis H_TMST_Inj : forall (i : nat) (t1 t1' : Tm) (H : t1 ==>tm t1'),
+  Hypothesis H_TMPAR_SumIntro : forall (i : nat) (t1 t1' : Tm) (H : t1 ==>tm t1'),
     P_Tm t1 t1' ->
     P_Tm (TmInj i t1) (TmInj i t1').
-  Hypothesis H_TMST_Case : forall (t t' : Tm) (ts ts' : list Tm) (H : t ==>tm t'),
+  Hypothesis H_TMPAR_SumElim : forall (t t' : Tm) (ts ts' : list Tm) (H : t ==>tm t'),
     P_Tm t t' ->
     Forall2 (fun t t' => (t ==>tm t') /\ P_Tm t t') ts ts' ->
     P_Tm (TmCase t ts) (TmCase t' ts').
-  Hypothesis H_TMST_CaseInj : forall (i : nat) (t t' : Tm) (ts ts' : list Tm) (ti' : Tm)
+  Hypothesis H_TMPAR_SumElimIntro : forall (i : nat) (t t' : Tm) (ts ts' : list Tm) (ti' : Tm)
     (H : t ==>tm t'),
     P_Tm t t' ->
     Forall2 (fun t t' => (t ==>tm t') /\ P_Tm t t') ts ts' ->
     forall Hi : nth_error ts' i = Some ti',
     P_Tm (TmCase (TmInj i t) ts) (TmApp ti' t').
-  Hypothesis H_TST_Var : forall X : nat, P_Ty (TyVar X) (TyVar X).
-  Hypothesis H_TST_Unit : P_Ty TyUnit TyUnit.
-  Hypothesis H_TST_Pi : forall (T1 T2 T1' T2' : Ty) (H1 : T1 ==>ty T1'),
+  Hypothesis H_TYPAR_Var : forall X : nat, P_Ty (TyVar X) (TyVar X).
+  Hypothesis H_TYPAR_Unit : P_Ty TyUnit TyUnit.
+  Hypothesis H_TYPAR_Pi : forall (T1 T2 T1' T2' : Ty) (H1 : T1 ==>ty T1'),
     P_Ty T1 T1' ->
     forall H2 : T2 ==>ty T2',
     P_Ty T2 T2' ->
     P_Ty (TyPi T1 T2) (TyPi T1' T2').
-  Hypothesis H_TST_Abs : forall (T1 T2 T1' T2' : Ty) (H1 : T1 ==>ty T1'),
+  Hypothesis H_TYPAR_Lam : forall (T1 T2 T1' T2' : Ty) (H1 : T1 ==>ty T1'),
     P_Ty T1 T1' ->
     forall H2 : T2 ==>ty T2',
     P_Ty T2 T2' ->
     P_Ty (TyAbs T1 T2) (TyAbs T1' T2').
-  Hypothesis H_TST_App : forall (T1 T1' : Ty) (t2 t2' : Tm) (H1 : T1 ==>ty T1'),
+  Hypothesis H_TYPAR_App : forall (T1 T1' : Ty) (t2 t2' : Tm) (H1 : T1 ==>ty T1'),
     P_Ty T1 T1' ->
     forall H2 : t2 ==>tm t2',
     P_Tm t2 t2' ->
     P_Ty (TyTmApp T1 t2) (TyTmApp T1' t2').
-  Hypothesis H_TST_Red : forall (T T1 T1' : Ty) (t2 t2' : Tm) (S : Ty) (H1 : T1 ==>ty T1'),
+  Hypothesis H_TYPAR_LamApp : forall (T T1 T1' : Ty) (t2 t2' : Tm) (S : Ty) (H1 : T1 ==>ty T1'),
     P_Ty T1 T1' ->
     forall H2 : t2 ==>tm t2',
     P_Tm t2 t2' ->
     forall Heq : S = ty_tm_betared T1' t2',
     P_Ty (TyTmApp (TyAbs T T1) t2) S.
-  Hypothesis H_TST_Prod : forall Ts Ts' : list Ty,
+  Hypothesis H_TYPAR_Prod : forall Ts Ts' : list Ty,
     Forall2 (fun T T' => (T ==>ty T') /\ P_Ty T T') Ts Ts' ->
     P_Ty (TyProd Ts) (TyProd Ts').
-  Hypothesis H_TST_Sum : forall Ts Ts' : list Ty,
+  Hypothesis H_TYPAR_Sum : forall Ts Ts' : list Ty,
     Forall2 (fun T T' => (T ==>ty T') /\ P_Ty T T') Ts Ts' ->
     P_Ty (TySum Ts) (TySum Ts').
 
@@ -332,22 +332,22 @@ Section tm_ty_par_ind2.
         end
     in
     match H in tm_par t t' return P_Tm t t' with
-    | TMST_Var x => H_TMST_Var x
-    | TMST_Unit => H_TMST_Unit
-    | TMST_Abs T1 T1' t2 t2' H1 H2 =>
-        H_TMST_Abs T1 T1' t2 t2' H1 (ty_par_mut2 _ _ H1) H2 (tm_par_mut2 _ _ H2)
-    | TMST_App t1 t1' t2 t2' H1 H2 =>
-        H_TMST_App t1 t1' t2 t2' H1 (tm_par_mut2 _ _ H1) H2 (tm_par_mut2 _ _ H2)
-    | TMST_Red T t1 t1' t2 t2' t' H1 H2 Heq =>
-        H_TMST_Red T t1 t1' t2 t2' t' H1 (tm_par_mut2 _ _ H1) H2 (tm_par_mut2 _ _ H2) Heq
-    | TMST_Tuple ts ts' HF => H_TMST_Tuple ts ts' (allP ts ts' HF)
-    | TMST_Proj i t1 t1' H => H_TMST_Proj i t1 t1' H (tm_par_mut2 _ _ H)
-    | TMST_ProjTuple i ts ts' t' HF Hi => H_TMST_ProjTuple i ts ts' t' (allP ts ts' HF) Hi
-    | TMST_Inj i t1 t1' H => H_TMST_Inj i t1 t1' H (tm_par_mut2 _ _ H)
-    | TMST_Case t t' ts ts' H HF =>
-        H_TMST_Case t t' ts ts' H (tm_par_mut2 _ _ H) (allP ts ts' HF)
-    | TMST_CaseInj i t t' ts ts' ti' H HF Hi =>
-        H_TMST_CaseInj i t t' ts ts' ti' H (tm_par_mut2 _ _ H) (allP ts ts' HF) Hi
+    | TMPAR_Var x => H_TMPAR_Var x
+    | TMPAR_Unit => H_TMPAR_Unit
+    | TMPAR_Lam T1 T1' t2 t2' H1 H2 =>
+        H_TMPAR_Lam T1 T1' t2 t2' H1 (ty_par_mut2 _ _ H1) H2 (tm_par_mut2 _ _ H2)
+    | TMPAR_App t1 t1' t2 t2' H1 H2 =>
+        H_TMPAR_App t1 t1' t2 t2' H1 (tm_par_mut2 _ _ H1) H2 (tm_par_mut2 _ _ H2)
+    | TMPAR_LamApp T t1 t1' t2 t2' t' H1 H2 Heq =>
+        H_TMPAR_LamApp T t1 t1' t2 t2' t' H1 (tm_par_mut2 _ _ H1) H2 (tm_par_mut2 _ _ H2) Heq
+    | TMPAR_ProdIntro ts ts' HF => H_TMPAR_ProdIntro ts ts' (allP ts ts' HF)
+    | TMPAR_ProdElim i t1 t1' H => H_TMPAR_ProdElim i t1 t1' H (tm_par_mut2 _ _ H)
+    | TMPAR_ProdElimIntro i ts ts' t' HF Hi => H_TMPAR_ProdElimIntro i ts ts' t' (allP ts ts' HF) Hi
+    | TMPAR_SumIntro i t1 t1' H => H_TMPAR_SumIntro i t1 t1' H (tm_par_mut2 _ _ H)
+    | TMPAR_SumElim t t' ts ts' H HF =>
+        H_TMPAR_SumElim t t' ts ts' H (tm_par_mut2 _ _ H) (allP ts ts' HF)
+    | TMPAR_SumElimIntro i t t' ts ts' ti' H HF Hi =>
+        H_TMPAR_SumElimIntro i t t' ts ts' ti' H (tm_par_mut2 _ _ H) (allP ts ts' HF) Hi
     end
   with ty_par_mut2 T T' (H : T ==>ty T') {struct H} : P_Ty T T' :=
     let fix allP Ts Ts' (HF : Forall2 ty_par Ts Ts') :
@@ -359,18 +359,18 @@ Section tm_ty_par_ind2.
         end
     in
     match H in ty_par T T' return P_Ty T T' with
-    | TST_Var X => H_TST_Var X
-    | TST_Unit => H_TST_Unit
-    | TST_Pi T1 T2 T1' T2' H1 H2 =>
-        H_TST_Pi T1 T2 T1' T2' H1 (ty_par_mut2 _ _ H1) H2 (ty_par_mut2 _ _ H2)
-    | TST_Abs T1 T2 T1' T2' H1 H2 =>
-        H_TST_Abs T1 T2 T1' T2' H1 (ty_par_mut2 _ _ H1) H2 (ty_par_mut2 _ _ H2)
-    | TST_App T1 T1' t2 t2' H1 H2 =>
-        H_TST_App T1 T1' t2 t2' H1 (ty_par_mut2 _ _ H1) H2 (tm_par_mut2 _ _ H2)
-    | TST_Red T T1 T1' t2 t2' S3 H1 H2 Heq =>
-        H_TST_Red T T1 T1' t2 t2' S3 H1 (ty_par_mut2 _ _ H1) H2 (tm_par_mut2 _ _ H2) Heq
-    | TST_Prod Ts Ts' HF => H_TST_Prod Ts Ts' (allP Ts Ts' HF)
-    | TST_Sum Ts Ts' HF => H_TST_Sum Ts Ts' (allP Ts Ts' HF)
+    | TYPAR_Var X => H_TYPAR_Var X
+    | TYPAR_Unit => H_TYPAR_Unit
+    | TYPAR_Pi T1 T2 T1' T2' H1 H2 =>
+        H_TYPAR_Pi T1 T2 T1' T2' H1 (ty_par_mut2 _ _ H1) H2 (ty_par_mut2 _ _ H2)
+    | TYPAR_Lam T1 T2 T1' T2' H1 H2 =>
+        H_TYPAR_Lam T1 T2 T1' T2' H1 (ty_par_mut2 _ _ H1) H2 (ty_par_mut2 _ _ H2)
+    | TYPAR_App T1 T1' t2 t2' H1 H2 =>
+        H_TYPAR_App T1 T1' t2 t2' H1 (ty_par_mut2 _ _ H1) H2 (tm_par_mut2 _ _ H2)
+    | TYPAR_LamApp T T1 T1' t2 t2' S3 H1 H2 Heq =>
+        H_TYPAR_LamApp T T1 T1' t2 t2' S3 H1 (ty_par_mut2 _ _ H1) H2 (tm_par_mut2 _ _ H2) Heq
+    | TYPAR_Prod Ts Ts' HF => H_TYPAR_Prod Ts Ts' (allP Ts Ts' HF)
+    | TYPAR_Sum Ts Ts' HF => H_TYPAR_Sum Ts Ts' (allP Ts Ts' HF)
     end.
 
   Definition tm_ty_par_mutind2 :
@@ -392,9 +392,9 @@ Notation "T1 ===ty T2" := (ty_eq T1 T2) (at level 99) : lf_scope.
 Reserved Notation "K ==>ki K'" (at level 97).
 
 Inductive ki_par : Ki -> Ki -> Prop :=
-  | KST_Star :
+  | KIPAR_Star :
       <{| * |}> ==>ki <{| * |}>
-  | KST_Pi : forall T1 K2 T1' K2',
+  | KIPAR_Pi : forall T1 K2 T1' K2',
       T1 ==>ty T1' ->
       K2 ==>ki K2' ->
       <{| Pi T1, K2 |}> ==>ki <{| Pi T1', K2' |}>

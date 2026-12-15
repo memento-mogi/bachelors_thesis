@@ -85,7 +85,7 @@ Proof.
   - constructor.
     + apply H.
     + apply H0.
-  - subst t'. eapply TMST_Red.
+  - subst t'. eapply TMPAR_LamApp.
     + apply H.
     + apply H0.
     + unfold tm_tm_betared. asolve.
@@ -94,7 +94,7 @@ Proof.
     eapply Forall2_map_lr; try eassumption.
     intros x y [_ IH]. apply IH.
   - constructor. apply H0.
-  - eapply TMST_ProjTuple.
+  - eapply TMPAR_ProdElimIntro.
     + eapply Forall2_map_lr; try eassumption.
       intros x y [_ IH]. apply IH.
     + rewrite nth_error_map. rewrite Hi. reflexivity.
@@ -103,7 +103,7 @@ Proof.
     + apply H0.
     + eapply Forall2_map_lr; try eassumption.
       intros x y [_ IH]. apply IH.
-  - eapply TMST_CaseInj.
+  - eapply TMPAR_SumElimIntro.
     + apply H0.
     + eapply Forall2_map_lr; try eassumption.
       intros x y [_ IH]. apply IH.
@@ -119,7 +119,7 @@ Proof.
   - constructor.
     + apply H.
     + apply H0.
-  - subst S. eapply TST_Red.
+  - subst S. eapply TYPAR_LamApp.
     + apply H.
     + apply H0.
     + unfold ty_tm_betared. asolve.
@@ -153,9 +153,9 @@ Lemma ren_kipar : forall K K',
   forall xi_Tm, (ren_Ki xi_Tm K) ==>ki (ren_Ki xi_Tm K').
 Proof.
   intros K K' H. induction H; intros xi_Tm.
-  - unfold ren_Ki. simpl. apply KST_Star.
+  - unfold ren_Ki. simpl. apply KIPAR_Star.
   - rewrite ren_Ki_Pi. rewrite ren_Ki_Pi.
-    apply KST_Pi.
+    apply KIPAR_Pi.
     + apply ren_typar. assumption.
     + apply IHki_par.
 Qed.
@@ -329,7 +329,7 @@ Lemma subst_par :
    (subst_Ty sigma_Tm T) ==>ty (subst_Ty sigma_Tm T')).
 Proof.
   apply tm_ty_par_mutind2; intros; asolve; try (constructor; auto; fail); try apply tmpar_refl.
-  - subst t'. eapply TMST_Red.
+  - subst t'. eapply TMPAR_LamApp.
     + apply H.
     + apply H0.
     + unfold tm_tm_betared. asolve.
@@ -337,7 +337,7 @@ Proof.
   - constructor.
     eapply Forall2_map_lr; try eassumption.
     intros x y [_ IH]. apply IH.
-  - eapply TMST_ProjTuple.
+  - eapply TMPAR_ProdElimIntro.
     + eapply Forall2_map_lr; try eassumption.
       intros x y [_ IH]. apply IH.
     + rewrite nth_error_map. rewrite Hi. reflexivity.
@@ -345,12 +345,12 @@ Proof.
     + apply H0.
     + eapply Forall2_map_lr; try eassumption.
       intros x y [_ IH]. apply IH.
-  - eapply TMST_CaseInj.
+  - eapply TMPAR_SumElimIntro.
     + apply H0.
     + eapply Forall2_map_lr; try eassumption.
       intros x y [_ IH]. apply IH.
     + rewrite nth_error_map. rewrite Hi. reflexivity.
-  - subst S. eapply TST_Red.
+  - subst S. eapply TYPAR_LamApp.
     + apply H.
     + apply H0.
     + apply subst_ty_tm_betared.
@@ -381,8 +381,8 @@ Lemma subst_kipar : forall K K',
   forall sigma_Tm, (subst_Ki sigma_Tm K) ==>ki (subst_Ki sigma_Tm K').
 Proof.
   intros K K' H. induction H; intros sigma_Tm.
-  - simpl. apply KST_Star.
-  - simpl. apply KST_Pi.
+  - simpl. apply KIPAR_Star.
+  - simpl. apply KIPAR_Pi.
     + apply subst_typar. assumption.
     + apply IHki_par.
 Qed.
@@ -601,7 +601,7 @@ Lemma tyshift_par :
    (tyshift_Ty T) ==>ty (tyshift_Ty T')).
 Proof.
   apply tm_ty_par_mutind2; intros; asolve; try (constructor; auto; fail).
-  - subst t'. eapply TMST_Red.
+  - subst t'. eapply TMPAR_LamApp.
     + apply H.
     + apply H0.
     + unfold tm_tm_betared. rewrite tyshift_subst_Tm.
@@ -609,7 +609,7 @@ Proof.
   - constructor.
     eapply Forall2_map_lr; try eassumption.
     intros x y [_ IH]. apply IH.
-  - eapply TMST_ProjTuple.
+  - eapply TMPAR_ProdElimIntro.
     + eapply Forall2_map_lr; try eassumption.
       intros x y [_ IH]. apply IH.
     + rewrite nth_error_map. rewrite Hi. reflexivity.
@@ -617,12 +617,12 @@ Proof.
     + apply H0.
     + eapply Forall2_map_lr; try eassumption.
       intros x y [_ IH]. apply IH.
-  - eapply TMST_CaseInj.
+  - eapply TMPAR_SumElimIntro.
     + apply H0.
     + eapply Forall2_map_lr; try eassumption.
       intros x y [_ IH]. apply IH.
     + rewrite nth_error_map. rewrite Hi. reflexivity.
-  - subst S. eapply TST_Red.
+  - subst S. eapply TYPAR_LamApp.
     + apply H.
     + apply H0.
     + unfold ty_tm_betared. rewrite tyshift_subst_Ty.
@@ -655,8 +655,8 @@ Lemma tyshift_kipar : forall K K',
   tyshift_Ki K ==>ki tyshift_Ki K'.
 Proof.
   intros K K' H. induction H; simpl.
-  - apply KST_Star.
-  - apply KST_Pi.
+  - apply KIPAR_Star.
+  - apply KIPAR_Pi.
     + apply tyshift_typar. assumption.
     + apply IHki_par.
 Qed.
@@ -981,7 +981,7 @@ Proof.
   - constructor.
     + apply H. assumption.
     + apply H0. assumption.
-  - eapply TMST_Red.
+  - eapply TMPAR_LamApp.
     + apply H. apply up_tmpar. eassumption.
     + apply H0. apply H3.
     + subst t'. unfold tm_tm_betared. asolve.
@@ -990,7 +990,7 @@ Proof.
     eapply Forall2_map_lr; try eassumption.
     intros x y [_ IH]. apply IH. assumption.
   - constructor. apply H0. assumption.
-  - eapply TMST_ProjTuple.
+  - eapply TMPAR_ProdElimIntro.
     + eapply Forall2_map_lr; try eassumption.
       intros x y [_ IH]. apply IH. eassumption.
     + rewrite nth_error_map. rewrite Hi. reflexivity.
@@ -999,7 +999,7 @@ Proof.
     + apply H0. assumption.
     + eapply Forall2_map_lr; try eassumption.
       intros x y [_ IH]. apply IH. assumption.
-  - eapply TMST_CaseInj.
+  - eapply TMPAR_SumElimIntro.
     + apply H0. assumption.
     + eapply Forall2_map_lr; try eassumption.
       intros x y [_ IH]. apply IH. eassumption.
@@ -1015,7 +1015,7 @@ Proof.
   - constructor.
     + apply H. assumption.
     + apply H0. assumption.
-  - eapply TST_Red.
+  - eapply TYPAR_LamApp.
     + apply H. apply up_tmpar. eassumption.
     + apply H0. apply H3.
     + subst S. apply subst_ty_tm_betared.
@@ -1134,7 +1134,7 @@ Proof.
       apply IHt2 in H2 as [V2 [IH21 IH22] ].
       inversion IH11. subst V1. inversion IH12. subst.
       exists (tm_tm_betared t2'2 V2). split.
-      * eapply TMST_Red; try reflexivity; assumption.
+      * eapply TMPAR_LamApp; try reflexivity; assumption.
       * apply tmtmbetared_tmpar_lemma; assumption.
   - intros T t1 t1' t2 t2' t' Ht1 IHt1 Ht2 IHt2 Heq t3 HU.
     subst t'. inversion HU; subst.
@@ -1143,7 +1143,7 @@ Proof.
       apply IHt2 in H3 as [V2 [IH21 IH22] ].
       exists (tm_tm_betared V1 V2). split.
       * apply tmtmbetared_tmpar_lemma; assumption.
-      * eapply TMST_Red; try reflexivity; assumption.
+      * eapply TMPAR_LamApp; try reflexivity; assumption.
     + apply IHt1 in H2 as [V1 [IH11 IH12] ].
       apply IHt2 in H4 as [V2 [IH21 IH22] ].
       exists (tm_tm_betared V1 V2). split;
@@ -1155,7 +1155,7 @@ Proof.
   - intros i t1 t1' Ht IHt t3 HU.
     inversion HU; subst.
     + apply IHt in H2 as [V [IH1 IH2] ].
-      exists <{ proj i V }>. split; apply TMST_Proj; assumption.
+      exists <{ proj i V }>. split; apply TMPAR_ProdElim; assumption.
     + apply tmpar_tuple_inv in Ht as [us [Heq Hus] ]. subst t1'.
       assert (HT : <{ tuple ts }> ==>tm <{ tuple ts' }>).
       { constructor. assumption. }
@@ -1163,7 +1163,7 @@ Proof.
       apply tmpar_tuple_inv in IH2 as [ws [Heq Hws] ]. subst V.
       destruct (Forall2_nth_error_l _ _ _ _ _ _ _ Hws H3) as [w [Hw1 Hw2] ].
       exists w. split.
-      * inversion IH1; subst. eapply TMST_ProjTuple; eassumption.
+      * inversion IH1; subst. eapply TMPAR_ProdElimIntro; eassumption.
       * assumption.
   - intros i ts ts' t' HF Hnth t3 HU.
     inversion HU; subst.
@@ -1172,7 +1172,7 @@ Proof.
       destruct (Forall2_nth_error_l _ _ _ _ _ _ _ Hws1 Hnth) as [w [Hw1 Hw2] ].
       exists w. split.
       * assumption.
-      * eapply TMST_ProjTuple; eassumption.
+      * eapply TMPAR_ProdElimIntro; eassumption.
     + destruct (tmpar_Forall2_diamond _ _ _ HF H1) as [ws [Hws1 Hws2] ].
       destruct (Forall2_nth_error_l _ _ _ _ _ _ _ Hws1 Hnth) as [w [Hw1 Hw2] ].
       destruct (Forall2_nth_error_l _ _ _ _ _ _ _ Hws2 H3) as [w' [Hw1' Hw2'] ].
@@ -1186,7 +1186,7 @@ Proof.
     inversion HU; subst.
     + apply IHt in H1 as [V [IH1 IH2] ].
       destruct (tmpar_Forall2_diamond _ _ _ HF H3) as [ws [Hws1 Hws2] ].
-      exists <{ case V of ws }>. split; apply TMST_Case; assumption.
+      exists <{ case V of ws }>. split; apply TMPAR_SumElim; assumption.
     + apply tmpar_inj_inv in Ht as [u [Heq Hu] ]. subst t'.
       assert (HT : <{ inj i t0 }> ==>tm <{ inj i t'0 }>).
       { constructor. assumption. }
@@ -1195,8 +1195,8 @@ Proof.
       destruct (tmpar_Forall2_diamond _ _ _ HF H2) as [ws [Hws1 Hws2] ].
       destruct (Forall2_nth_error_l _ _ _ _ _ _ _ Hws2 H4) as [s [Hs1 Hs2] ].
       exists <{ s w }>. split.
-      * inversion IH1; subst. eapply TMST_CaseInj; eassumption.
-      * apply TMST_App; assumption.
+      * inversion IH1; subst. eapply TMPAR_SumElimIntro; eassumption.
+      * apply TMPAR_App; assumption.
   - intros i t t' ts ts' ti' Ht IHt HF Hnth t3 HU.
     inversion HU; subst.
     + apply tmpar_inj_inv in H1 as [u [Heq Hu] ]. subst t'0.
@@ -1204,14 +1204,14 @@ Proof.
       destruct (tmpar_Forall2_diamond _ _ _ HF H3) as [ws [Hws1 Hws2] ].
       destruct (Forall2_nth_error_l _ _ _ _ _ _ _ Hws1 Hnth) as [s [Hs1 Hs2] ].
       exists <{ s W }>. split.
-      * apply TMST_App; assumption.
-      * eapply TMST_CaseInj; eassumption.
+      * apply TMPAR_App; assumption.
+      * eapply TMPAR_SumElimIntro; eassumption.
     + apply IHt in H2 as [W [IH1 IH2] ].
       destruct (tmpar_Forall2_diamond _ _ _ HF H4) as [ws [Hws1 Hws2] ].
       destruct (Forall2_nth_error_l _ _ _ _ _ _ _ Hws1 Hnth) as [s [Hs1 Hs2] ].
       destruct (Forall2_nth_error_l _ _ _ _ _ _ _ Hws2 H5) as [s' [Hs1' Hs2'] ].
       rewrite Hs1 in Hs1'. inversion Hs1'. subst s'.
-      exists <{ s W }>. split; apply TMST_App; assumption.
+      exists <{ s W }>. split; apply TMPAR_App; assumption.
   - intros. inversion H.
     exists <{{ X }}>. split; constructor.
   - intros. inversion H.
@@ -1241,7 +1241,7 @@ Proof.
       inversion IH12; subst.
       apply IHt in H2 as [Vt [IHt1 IHt2] ].
       exists (ty_tm_betared T2'0 Vt). split.
-      * eapply TST_Red; [eassumption | eassumption | reflexivity].
+      * eapply TYPAR_LamApp; [eassumption | eassumption | reflexivity].
       * apply tytmbetared_typar_lemma; assumption.
   - intros T T1 T1' t2 t2' S HT IHT Ht IHt Heq T3 HU.
     subst S. inversion HU; subst.
@@ -1250,7 +1250,7 @@ Proof.
       apply IHt in H3 as [Vt [IHt1 IHt2] ].
       exists (ty_tm_betared V1 Vt). split.
       * apply tytmbetared_typar_lemma; assumption.
-      * eapply TST_Red; [eassumption | eassumption | reflexivity].
+      * eapply TYPAR_LamApp; [eassumption | eassumption | reflexivity].
     + apply IHT in H2 as [V1 [IH11 IH12] ].
       apply IHt in H4 as [Vt [IHt1 IHt2] ].
       exists (ty_tm_betared V1 Vt). split;
@@ -1533,7 +1533,7 @@ Qed.
 Lemma eval_implies_tmpar : forall t t', t --> t' -> t ==>tm t'.
 Proof.
   intros t t' H. induction H.
-  - eapply TMST_Red; try apply tmpar_refl. reflexivity.
+  - eapply TMPAR_LamApp; try apply tmpar_refl. reflexivity.
   - constructor; [assumption | apply tmpar_refl].
   - constructor; [apply tmpar_refl | assumption].
   - constructor. apply Forall2_app.
@@ -1541,12 +1541,12 @@ Proof.
     + constructor.
       * assumption.
       * apply Forall2_refl. apply tmpar_refl.
-  - eapply TMST_ProjTuple.
+  - eapply TMPAR_ProdElimIntro.
     + apply Forall2_refl. apply tmpar_refl.
     + assumption.
   - constructor. assumption.
   - constructor. assumption.
-  - eapply TMST_CaseInj.
+  - eapply TMPAR_SumElimIntro.
     + apply tmpar_refl.
     + apply Forall2_refl. apply tmpar_refl.
     + assumption.
@@ -1783,35 +1783,35 @@ Proof.
     + destruct (IHtyping2 HG) as [Hv2 | [t2' Hs2] ].
       * destruct Hv1;
         try discriminate (typing_canonical_forms_agree _ _ _ _ _ H eq_refl eq_refl).
-        eexists. apply ST_AppAbs. assumption.
-      * eexists. apply ST_App2; eassumption.
-    + eexists. apply ST_App1. eassumption.
+        eexists. apply EV_LamApp. assumption.
+      * eexists. apply EV_AppR; eassumption.
+    + eexists. apply EV_AppL. eassumption.
   - apply IHtyping. assumption.
   - destruct (list_progress ts) as [Hvs | [vs [t [t' [ts' [Heq [Hvs Hs] ] ] ] ] ] ].
     + eapply Forall2_Forall_l; try eassumption.
       intros x y [_ IH]. apply IH. assumption.
     + left. apply v_tuple. assumption.
-    + right. subst ts. eexists. apply ST_Tuple; eassumption.
+    + right. subst ts. eexists. apply EV_ProdIntro; eassumption.
   - right. destruct (IHtyping HG) as [Hv1 | [t1' Hs1] ].
     + destruct Hv1;
       try discriminate (typing_canonical_forms_agree _ _ _ _ _ H eq_refl eq_refl).
       pose proof (typing_tuple_length _ _ _ H Ts (rst1n_refl _ _ _)) as Hlen.
       destruct (nth_error ts i) as [v|] eqn:Hv.
-      * eexists. eapply ST_ProjTuple; eassumption.
+      * eexists. eapply EV_ProdElimIntro; eassumption.
       * apply nth_error_None in Hv. rewrite Hlen in Hv.
         apply nth_error_None in Hv. rewrite H0 in Hv. discriminate Hv.
-    + eexists. apply ST_Proj. eassumption.
+    + eexists. apply EV_ProdElim. eassumption.
   - destruct (IHtyping HG) as [Hv1 | [t1' Hs1] ].
     + left. apply v_inj. assumption.
-    + right. eexists. apply ST_Inj. eassumption.
+    + right. eexists. apply EV_SumIntro. eassumption.
   - right. destruct (IHtyping HG) as [Hv1 | [t1' Hs1] ].
     + destruct Hv1;
       try discriminate (typing_canonical_forms_agree _ _ _ _ _ H eq_refl eq_refl).
       destruct (typing_inj_index _ _ _ _ H Ts (rst1n_refl _ _ _)) as [Ti HTi].
       destruct (nth_error ts i) as [t|] eqn:Ht.
-      * eexists. eapply ST_CaseInj; eassumption.
+      * eexists. eapply EV_SumElimIntro; eassumption.
       * apply nth_error_None in Ht. rewrite H2 in Ht.
         apply nth_error_None in Ht. rewrite HTi in Ht. discriminate Ht.
-    + eexists. apply ST_Case. eassumption.
+    + eexists. apply EV_SumElimL. eassumption.
   - left. apply v_unit.
 Qed.

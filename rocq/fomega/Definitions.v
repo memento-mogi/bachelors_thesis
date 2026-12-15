@@ -63,19 +63,19 @@ Definition tm_ty_betared (t : Tm) (T : Ty) : Tm :=
   subst_Tm (scons T TyVar) TmVar t.
 
 Inductive eval : Tm -> Tm -> Prop :=
-  | ST_AppAbs : forall T t v,
+  | EV_AppAbs : forall T t v,
          value v ->
          <{ (\:T, t) v }> --> tm_tm_betared t v
-  | ST_App1 : forall t1 t1' t2,
+  | EV_App1 : forall t1 t1' t2,
          t1 --> t1' ->
          <{ t1 t2 }> --> <{ t1' t2 }>
-  | ST_App2 : forall v1 t2 t2',
+  | EV_App2 : forall v1 t2 t2',
          value v1 ->
          t2 --> t2' ->
          <{ v1 t2 }> --> <{ v1  t2' }>
-  | ST_TAppAbs : forall K t1 T,
+  | EV_TAppAbs : forall K t1 T,
       <{ (\::K, t1) [T] }> --> tm_ty_betared t1 T
-  | ST_TApp : forall t1 t1' T,
+  | EV_TApp : forall t1 t1' T,
          t1 --> t1' ->
          <{ t1[T] }> --> <{ t1'[T] }>
 
@@ -158,27 +158,27 @@ Definition ty_ty_betared (T1 T2 : Ty) : Ty :=
 Reserved Notation "T ==> T'" (at level 97).
 
 Inductive type_par : Ty -> Ty -> Prop :=
-  | TST_Var : forall (X : nat),
+  | TYPAR_Var : forall (X : nat),
       <{{ X }}> ==> <{{ X }}>
-  | TST_Unit :
+  | TYPAR_Unit :
       <{{ Unit }}> ==> <{{ Unit }}>
-  | TST_Abs : forall K1 T2 T2',
+  | TYPAR_Abs : forall K1 T2 T2',
       T2 ==> T2' ->
       <{{ \::K1, T2 }}> ==> <{{ \::K1, T2' }}>
-  | TST_App : forall T1 T1' T2 T2',
+  | TYPAR_App : forall T1 T1' T2 T2',
       T1 ==> T1' ->
       T2 ==> T2' ->
       <{{ T1 T2 }}> ==> <{{ T1' T2' }}>
-  | TST_Red : forall K T1 T1' T2 T2' S,
+  | TYPAR_Red : forall K T1 T1' T2 T2' S,
       T1 ==> T1' ->
       T2 ==> T2' ->
       S = ty_ty_betared T1' T2' ->
       <{{ (\::K, T1) T2 }}> ==> S
-  | TST_Arr : forall T1 T1' T2 T2',
+  | TYPAR_Arr : forall T1 T1' T2 T2',
       T1 ==> T1' ->
       T2 ==> T2' ->
       <{{ T1 -> T2 }}> ==> <{{ T1' -> T2' }}>
-  | TST_All : forall K1 T2 T2',
+  | TYPAR_All : forall K1 T2 T2',
       T2 ==> T2' ->
       <{{ -/::K1, T2 }}> ==> <{{ -/::K1, T2' }}>
 where " T ==> T' " := (type_par T T') : fomega_scope.

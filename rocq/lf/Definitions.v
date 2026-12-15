@@ -65,13 +65,13 @@ Definition tm_tm_betared (t v : Tm) : Tm :=
   subst_Tm (scons v TmVar) t.
 
 Inductive eval : Tm -> Tm -> Prop :=
-  | ST_AppAbs : forall T t v,
+  | EV_AppAbs : forall T t v,
          value v ->
          <{ (\:T, t) v }> --> tm_tm_betared t v
-  | ST_App1 : forall t1 t1' t2,
+  | EV_App1 : forall t1 t1' t2,
          t1 --> t1' ->
          <{ t1 t2 }> --> <{ t1' t2 }>
-  | ST_App2 : forall v1 t2 t2',
+  | EV_App2 : forall v1 t2 t2',
          value v1 ->
          t2 --> t2' ->
          <{ v1 t2 }> --> <{ v1  t2' }>
@@ -85,42 +85,42 @@ Reserved Notation "t ==>tm t'" (at level 97).
 Reserved Notation "T ==>ty T'" (at level 97).
 
 Inductive tm_par : Tm -> Tm -> Prop :=
-  | TMST_Var : forall (x : nat),
+  | TMPAR_Var : forall (x : nat),
       <{ x }> ==>tm <{ x }>
-  | TMST_Unit :
+  | TMPAR_Unit :
       <{ unit }> ==>tm <{ unit }>
-  | TMST_Abs : forall T1 T1' t2 t2',
+  | TMPAR_Abs : forall T1 T1' t2 t2',
       T1 ==>ty T1' ->
       t2 ==>tm t2' ->
       <{ \:T1, t2 }> ==>tm <{ \:T1', t2' }>
-  | TMST_App : forall t1 t1' t2 t2',
+  | TMPAR_App : forall t1 t1' t2 t2',
       t1 ==>tm t1' ->
       t2 ==>tm t2' ->
       <{ t1 t2 }> ==>tm <{ t1' t2' }>
-  | TMST_Red : forall T t1 t1' t2 t2' t',
+  | TMPAR_Red : forall T t1 t1' t2 t2' t',
       t1 ==>tm t1' ->
       t2 ==>tm t2' ->
       t' = tm_tm_betared t1' t2' ->
       <{ (\:T, t1) t2 }> ==>tm t'
 
 with ty_par : Ty -> Ty -> Prop :=
-  | TST_Var : forall (X : nat),
+  | TYPAR_Var : forall (X : nat),
       <{{ X }}> ==>ty <{{ X }}>
-  | TST_Unit :
+  | TYPAR_Unit :
       <{{ Unit }}> ==>ty <{{ Unit }}>
-  | TST_Pi : forall T1 T2 T1' T2',
+  | TYPAR_Pi : forall T1 T2 T1' T2',
       T1 ==>ty T1' ->
       T2 ==>ty T2' ->
       <{{ ||:T1, T2 }}> ==>ty <{{ ||:T1', T2' }}>
-  | TST_Abs : forall T1 T2 T1' T2',
+  | TYPAR_Abs : forall T1 T2 T1' T2',
       T1 ==>ty T1' ->
       T2 ==>ty T2' ->
       <{{ \:T1, T2 }}> ==>ty <{{ \:T1', T2' }}>
-  | TST_App : forall T1 T1' t2 t2',
+  | TYPAR_App : forall T1 T1' t2 t2',
       T1 ==>ty T1' ->
       t2 ==>tm t2' ->
       <{{ T1 t2 }}> ==>ty <{{ T1' t2' }}>
-  | TST_Red : forall T T1 T1' t2 t2' S,
+  | TYPAR_Red : forall T T1 T1' t2 t2' S,
       T1 ==>ty T1' ->
       t2 ==>tm t2' ->
       S = ty_tm_betared T1' t2' ->
@@ -149,9 +149,9 @@ Notation "T1 ===ty T2" := (ty_eq T1 T2) (at level 99) : lf_scope.
 Reserved Notation "K ==>ki K'" (at level 97).
 
 Inductive ki_par : Ki -> Ki -> Prop :=
-  | KST_Star :
+  | KIPAR_Star :
       <{| * |}> ==>ki <{| * |}>
-  | KST_Pi : forall T1 K2 T1' K2',
+  | KIPAR_Pi : forall T1 K2 T1' K2',
       T1 ==>ty T1' ->
       K2 ==>ki K2' ->
       <{| Pi T1, K2 |}> ==>ki <{| Pi T1', K2' |}>

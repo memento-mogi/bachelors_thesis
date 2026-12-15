@@ -229,40 +229,40 @@ Proof.
     + destruct (IHtyping2 eq_refl) as [Hv2 | [t2' Hs2]].
       * destruct Hv1;
         try discriminate (typing_canonical_forms_agree _ _ _ _ _ H eq_refl eq_refl).
-        eexists. apply ST_AppAbs. assumption.
-      * eexists. apply ST_App2; eassumption.
-    + eexists. apply ST_App1; eapply Hs1.
+        eexists. apply EV_LamApp. assumption.
+      * eexists. apply EV_AppR; eassumption.
+    + eexists. apply EV_AppL; eapply Hs1.
   - left. apply V_TAbs.
   - right.
     destruct (IHtyping eq_refl) as [Hv | [t1' Hs]].
     + destruct Hv;
       try discriminate (typing_canonical_forms_agree _ _ _ _ _ H eq_refl eq_refl).
-      eexists. apply ST_TAppAbs.
-    + eexists. apply ST_TApp. eassumption.
+      eexists. apply EV_TypeLamApp.
+    + eexists. apply EV_TypeApp. eassumption.
   - destruct (list_progress ts) as [Hvs | [vs [t [t' [ts' [Heq [Hvs Hs]]]]]]].
     + eapply Forall2_Forall_l; try eassumption.
       intros t T [_ IH]. apply IH. reflexivity.
     + left. apply V_Tuple. assumption.
     + right. subst ts.
-      eexists. apply ST_Tuple; eassumption.
+      eexists. apply EV_ProdIntro; eassumption.
   - right.
     destruct (IHtyping eq_refl) as [Hv | [t1' Hs]].
     + destruct Hv;
       try discriminate (typing_canonical_forms_agree _ _ _ _ _ H eq_refl eq_refl).
       inversion H; subst.
       destruct (Forall2_nth_error_r _ _ _ _ _ _ _ H4 H0) as [v [Hnth _]].
-      eexists. eapply ST_ProjTuple; eassumption.
-    + eexists. apply ST_Proj. eassumption.
+      eexists. eapply EV_ProdElimIntro; eassumption.
+    + eexists. apply EV_ProdElim. eassumption.
   - destruct (IHtyping eq_refl) as [Hv | [t1' Hs]].
     + left. apply V_Inj. assumption.
-    + right. eexists. apply ST_Inj. eassumption.
+    + right. eexists. apply EV_SumIntro. eassumption.
   - right.
     destruct (IHtyping eq_refl) as [Hv | [t1' Hs]].
     + destruct Hv;
       try discriminate (typing_canonical_forms_agree _ _ _ _ _ H eq_refl eq_refl).
       inversion H; subst.
       destruct (Forall2_nth_error_r _ _ _ _ _ _ _ H0 H5) as [t [Hnth _]].
-      eexists. eapply ST_CaseInj; eassumption.
-    + eexists. apply ST_Case. eassumption.
+      eexists. eapply EV_SumElimIntro; eassumption.
+    + eexists. apply EV_SumElimL. eassumption.
   - left. apply V_Unit.
 Qed.

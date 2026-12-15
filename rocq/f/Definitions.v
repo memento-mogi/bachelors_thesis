@@ -54,19 +54,19 @@ Inductive value : Tm -> Prop :=
 Reserved Notation "t '-->' t'" (at level 40).
 
 Inductive eval : Tm -> Tm -> Prop :=
-  | ST_AppAbs : forall T t v,
+  | EV_AppAbs : forall T t v,
       value v ->
       <{ (\:T, t) v }> --> tm_tm_betared t v
-  | ST_App1 : forall t1 t1' t2,
+  | EV_App1 : forall t1 t1' t2,
       t1 --> t1' ->
       <{ t1 t2 }> --> <{ t1' t2 }>
-  | ST_App2 : forall v1 t2 t2',
+  | EV_App2 : forall v1 t2 t2',
       value v1 ->
       t2 --> t2' ->
       <{ v1 t2 }> --> <{ v1 t2' }>
-  | ST_TAppAbs : forall t1 T,
+  | EV_TAppAbs : forall t1 T,
       <{ (\\, t1) [T] }> --> tm_ty_betared t1 T
-  | ST_TApp : forall t1 t1' T,
+  | EV_TApp : forall t1 t1' T,
       t1 --> t1' ->
       <{ t1 [T] }> --> <{ t1' [T] }>
 

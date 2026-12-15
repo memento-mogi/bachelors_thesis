@@ -155,15 +155,15 @@ Proof.
     + destruct (IHtyping2 eq_refl) as [Hv2 | [t2' Hs2]].
       * destruct Hv1;
         try discriminate (typing_canonical_forms_agree _ _ _ _ _ H eq_refl eq_refl).
-        eexists. apply ST_AppAbs. assumption.
-      * eexists. apply ST_App2; eassumption.
-    + eexists. apply ST_App1; eapply Hs1.
+        eexists. apply EV_AppAbs. assumption.
+      * eexists. apply EV_App2; eassumption.
+    + eexists. apply EV_App1; eapply Hs1.
   - left. apply V_TAbs.
   - right.
     destruct (IHtyping eq_refl) as [Hv | [t1' Hs]].
     + destruct Hv;
       try discriminate (typing_canonical_forms_agree _ _ _ _ _ H eq_refl eq_refl).
-      eexists. apply ST_TAppAbs.
-    + eexists. apply ST_TApp. eassumption.
+      eexists. apply EV_TAppAbs.
+    + eexists. apply EV_TApp. eassumption.
   - left. apply V_Unit.
 Qed.

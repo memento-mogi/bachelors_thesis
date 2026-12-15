@@ -79,19 +79,19 @@ Lemma ren_par :
 Proof.
   apply tm_ty_ki_par_mutind; intros; asolve;
   try (constructor; fail); try (constructor; [apply H0 | apply H2]; fail).
-  - subst t'. eapply TMST_Red.
+  - subst t'. eapply TMPAR_Red.
     + apply H0.
     + apply H2.
     + apply ren_tm_tm_betared.
-  - subst t'. eapply TMST_TRed.
+  - subst t'. eapply TMPAR_TRed.
     + apply H0.
     + apply H2.
     + apply ren_tm_ty_betared.
-  - subst S. eapply TST_Red.
+  - subst S. eapply TYPAR_Red.
     + apply H0.
     + apply H2.
     + apply ren_ty_tm_betared.
-  - subst S. eapply TST_TRed.
+  - subst S. eapply TYPAR_TRed.
     + apply H0.
     + apply H2.
     + apply ren_ty_ty_betared.
@@ -452,19 +452,19 @@ Proof.
   apply tm_ty_ki_par_mutind; intros; asolve;
   try (constructor; fail); try (constructor; [apply H0 | apply H2]; fail);
   try apply tmpar_refl; try apply typar_refl.
-  - subst t'. eapply TMST_Red.
+  - subst t'. eapply TMPAR_Red.
     + apply H0.
     + apply H2.
     + apply subst_tm_tm_betared.
-  - subst t'. eapply TMST_TRed.
+  - subst t'. eapply TMPAR_TRed.
     + apply H0.
     + apply H2.
     + apply subst_tm_ty_betared.
-  - subst S. eapply TST_Red.
+  - subst S. eapply TYPAR_Red.
     + apply H0.
     + apply H2.
     + apply subst_ty_tm_betared.
-  - subst S. eapply TST_TRed.
+  - subst S. eapply TYPAR_TRed.
     + apply H0.
     + apply H2.
     + apply subst_ty_ty_betared.
@@ -901,7 +901,7 @@ Proof.
   - constructor.
     + apply H0; assumption.
     + apply H2; assumption.
-  - eapply TMST_Red.
+  - eapply TMPAR_Red.
     + apply H0.
       * apply up_Tm_Ty_typar. eassumption.
       * apply up_Tm_Tm_tmpar. eassumption.
@@ -915,7 +915,7 @@ Proof.
   - constructor.
     + apply H0; assumption.
     + apply H2; assumption.
-  - eapply TMST_TRed.
+  - eapply TMPAR_TRed.
     + apply H0.
       * apply up_Ty_Ty_typar. eassumption.
       * apply up_Ty_Tm_tmpar. eassumption.
@@ -936,7 +936,7 @@ Proof.
   - constructor.
     + apply H0; assumption.
     + apply H2; assumption.
-  - eapply TST_Red.
+  - eapply TYPAR_Red.
     + apply H0.
       * apply up_Tm_Ty_typar. eassumption.
       * apply up_Tm_Tm_tmpar. eassumption.
@@ -955,7 +955,7 @@ Proof.
   - constructor.
     + apply H0; assumption.
     + apply H2; assumption.
-  - eapply TST_TRed.
+  - eapply TYPAR_TRed.
     + apply H0.
       * apply up_Ty_Ty_typar. eassumption.
       * apply up_Ty_Tm_tmpar. eassumption.
@@ -1065,7 +1065,7 @@ Proof.
       apply IHt2 in H2 as [V2 [IH21 IH22] ].
       inversion IH11. subst V1. inversion IH12. subst.
       exists (tm_tm_betared t2'2 V2). split.
-      * eapply TMST_Red; try reflexivity; assumption.
+      * eapply TMPAR_Red; try reflexivity; assumption.
       * apply tmtmbetared_tmpar_lemma; assumption.
   - intros T t1 t1' t2 t2' t' Ht1 IHt1 Ht2 IHt2 Heq t3 HU.
     subst t'. inversion HU; subst.
@@ -1074,7 +1074,7 @@ Proof.
       apply IHt2 in H3 as [V2 [IH21 IH22] ].
       exists (tm_tm_betared V1 V2). split.
       * apply tmtmbetared_tmpar_lemma; assumption.
-      * eapply TMST_Red; try reflexivity; assumption.
+      * eapply TMPAR_Red; try reflexivity; assumption.
     + apply IHt1 in H2 as [V1 [IH11 IH12] ].
       apply IHt2 in H4 as [V2 [IH21 IH22] ].
       exists (tm_tm_betared V1 V2). split.
@@ -1099,7 +1099,7 @@ Proof.
       apply IHT in H2 as [V2 [IH21 IH22] ].
       inversion IH11. subst V1. inversion IH12. subst.
       exists (tm_ty_betared t2'0 V2). split.
-      * eapply TMST_TRed; try reflexivity; assumption.
+      * eapply TMPAR_TRed; try reflexivity; assumption.
       * apply tmtybetared_tmpar_lemma; assumption.
   - intros K t1 t1' T2 T2' t' Ht1 IHt1 HT IHT Heq t3 HU.
     subst t'. inversion HU; subst.
@@ -1108,7 +1108,7 @@ Proof.
       apply IHT in H3 as [V2 [IH21 IH22] ].
       exists (tm_ty_betared V1 V2). split.
       * apply tmtybetared_tmpar_lemma; assumption.
-      * eapply TMST_TRed; try reflexivity; assumption.
+      * eapply TMPAR_TRed; try reflexivity; assumption.
     + apply IHt1 in H2 as [V1 [IH11 IH12] ].
       apply IHT in H4 as [V2 [IH21 IH22] ].
       exists (tm_ty_betared V1 V2). split.
@@ -1143,7 +1143,7 @@ Proof.
       inversion IH12; subst.
       apply IHt in H2 as [Vt [IHt1 IHt2] ].
       exists (ty_tm_betared T2'0 Vt). split.
-      * eapply TST_Red; [eassumption | eassumption | reflexivity].
+      * eapply TYPAR_Red; [eassumption | eassumption | reflexivity].
       * apply tytmbetared_typar_lemma; assumption.
   - intros T T1 T1' t2 t2' S HT IHT Ht IHt Heq T3 HU.
     subst S. inversion HU; subst.
@@ -1152,7 +1152,7 @@ Proof.
       apply IHt in H3 as [Vt [IHt1 IHt2] ].
       exists (ty_tm_betared V1 Vt). split.
       * apply tytmbetared_typar_lemma; assumption.
-      * eapply TST_Red; [eassumption | eassumption | reflexivity].
+      * eapply TYPAR_Red; [eassumption | eassumption | reflexivity].
     + apply IHT in H2 as [V1 [IH11 IH12] ].
       apply IHt in H4 as [Vt [IHt1 IHt2] ].
       exists (ty_tm_betared V1 Vt). split.
@@ -1183,7 +1183,7 @@ Proof.
       inversion IH12; subst.
       apply IHT2 in H2 as [V2 [IH21 IH22] ].
       exists (ty_ty_betared T2'2 V2). split.
-      * eapply TST_TRed; [eassumption | eassumption | reflexivity].
+      * eapply TYPAR_TRed; [eassumption | eassumption | reflexivity].
       * apply tytybetared_typar_lemma; assumption.
   - intros K T1 T1' T2 T2' S HT1 IHT1 HT2 IHT2 Heq T3 HU.
     subst S. inversion HU; subst.
@@ -1192,7 +1192,7 @@ Proof.
       apply IHT2 in H3 as [V2 [IH21 IH22] ].
       exists (ty_ty_betared V1 V2). split.
       * apply tytybetared_typar_lemma; assumption.
-      * eapply TST_TRed; [eassumption | eassumption | reflexivity].
+      * eapply TYPAR_TRed; [eassumption | eassumption | reflexivity].
     + apply IHT1 in H2 as [V1 [IH11 IH12] ].
       apply IHT2 in H4 as [V2 [IH21 IH22] ].
       exists (ty_ty_betared V1 V2). split.
@@ -1430,10 +1430,10 @@ Qed.
 Lemma eval_implies_tmpar : forall t t', t --> t' -> t ==>tm t'.
 Proof.
   intros t t' H. induction H.
-  - eapply TMST_Red; try apply tmpar_refl. reflexivity.
+  - eapply TMPAR_Red; try apply tmpar_refl. reflexivity.
   - constructor; [assumption | apply tmpar_refl].
   - constructor; [apply tmpar_refl | assumption].
-  - eapply TMST_TRed; try apply tmpar_refl; try apply typar_refl. reflexivity.
+  - eapply TMPAR_TRed; try apply tmpar_refl; try apply typar_refl. reflexivity.
   - constructor; [assumption | apply typar_refl].
 Qed.
 
@@ -1585,15 +1585,15 @@ Proof.
     + destruct (IHtyping2 HG) as [Hv2 | [t2' Hs2] ].
       * destruct Hv1;
         try discriminate (typing_canonical_forms_agree _ _ _ _ _ H eq_refl eq_refl).
-        eexists. apply ST_AppAbs. assumption.
-      * eexists. apply ST_App2; eassumption.
-    + eexists. apply ST_App1. eassumption.
+        eexists. apply EV_AppAbs. assumption.
+      * eexists. apply EV_App2; eassumption.
+    + eexists. apply EV_App1. eassumption.
   - left. apply v_tyabs.
   - right. destruct (IHtyping HG) as [Hv1 | [t1' Hs1] ].
     + destruct Hv1;
       try discriminate (typing_canonical_forms_agree _ _ _ _ _ H eq_refl eq_refl).
-      eexists. apply ST_TAppAbs.
-    + eexists. apply ST_TApp. eassumption.
+      eexists. apply EV_TAppAbs.
+    + eexists. apply EV_TApp. eassumption.
   - apply IHtyping. assumption.
   - left. apply v_unit.
 Qed.
